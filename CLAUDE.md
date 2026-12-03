@@ -37,7 +37,8 @@ src/
 ```bash
 pnpm install   # Install dependencies
 pnpm dev       # Dev server
-pnpm build     # Production build
+pnpm check     # Type check (astro check)
+pnpm build     # Type check + production build
 pnpm preview   # Preview production build
 ```
 

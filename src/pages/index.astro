@@ -155,7 +155,7 @@ const categories = getCategoryNames();
   const errorMessage = document.getElementById('error-message') as HTMLParagraphElement;
 
   const toggleCategoriesBtn = document.getElementById('toggle-categories') as HTMLButtonElement;
-  const toggleIcon = document.getElementById('toggle-icon') as SVGElement;
+  const toggleIcon = document.querySelector<SVGElement>('#toggle-icon')!;
   const categoriesContainer = document.getElementById('categories-container') as HTMLDivElement;
   const selectAllBtn = document.getElementById('select-all') as HTMLButtonElement;
   const selectNoneBtn = document.getElementById('select-none') as HTMLButtonElement;
