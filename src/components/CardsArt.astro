@@ -1,0 +1,18 @@
+---
+// Ilustracion del inicio en pantallas anchas: una carta tapada y una con la palabra.
+// Usa las mismas piezas que la carta del juego (dorso a rayas, cara de papel).
+---
+
+<div class="relative h-[19rem]" aria-hidden="true">
+  <div class="card-back absolute left-40 top-2 grid aspect-[3/4] w-52 rotate-6 place-items-center rounded-card shadow-[0_8px_0_var(--color-card-shadow)]">
+    <span class="card-back-mark text-h1">?</span>
+  </div>
+  <div class="absolute left-2 top-8 flex aspect-[3/4] w-52 -rotate-6 flex-col justify-between rounded-card bg-paper p-5 text-paper-ink shadow-[0_8px_0_var(--color-card-shadow)]">
+    <span class="card-corner">Lugares</span>
+    <span>
+      <span class="card-corner block">Tu palabra</span>
+      <span class="text-h2 block">Piscina</span>
+    </span>
+    <span class="card-hint">Da pistas sin regalarla.</span>
+  </div>
+</div>

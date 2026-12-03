@@ -1,9 +1,9 @@
 ---
 import '../styles/global.css';
-import '@fontsource/space-grotesk/400.css';
-import '@fontsource/space-grotesk/500.css';
-import '@fontsource/space-grotesk/600.css';
-import '@fontsource/space-grotesk/700.css';
+import '@fontsource/bricolage-grotesque/400.css';
+import '@fontsource/bricolage-grotesque/600.css';
+import '@fontsource/bricolage-grotesque/700.css';
+import '@fontsource/bricolage-grotesque/800.css';
 
 interface Props {
   title: string;
@@ -12,7 +12,7 @@ interface Props {
 
 const {
   title,
-  description = "Juego de palabras para 3-10 jugadores. Encuentra al impostor entre tus amigos en esta divertida fiesta de deducción social."
+  description = "Juego de palabras para 3 a 10 jugadores. Todos reciben la misma palabra menos uno: den pistas y descubran al impostor. Empieza en segundos, con un solo celular."
 } = Astro.props;
 
 const siteUrl = "https://impostor-6n5.pages.dev";
@@ -21,56 +21,50 @@ const canonicalUrl = new URL(Astro.url.pathname, siteUrl).toString();
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Tema antes de pintar: oscuro por defecto, claro o el del sistema si se eligió -->
+    <script is:inline>
+      (function () {
+        var dark = true;
+        try {
+          var t = localStorage.getItem('theme') || 'dark';
+          dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        } catch (e) {}
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
     <meta name="description" content={description} />
-    <meta name="keywords" content="impostor, juego, palabras, fiesta, amigos, deducción social, juego de mesa, party game, español" />
     <meta name="author" content="Diego Salas" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#131b33" />
 
-    <!-- Canonical URL -->
     <link rel="canonical" href={canonicalUrl} />
 
-    <!-- Open Graph / Facebook / WhatsApp -->
+    <!-- Open Graph / WhatsApp -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={ogImage} />
-    <meta property="og:locale" content="es_ES" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="es_PE" />
     <meta property="og:site_name" content="Impostor" />
 
-    <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content={canonicalUrl} />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImage} />
 
-    <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
   </head>
-  <body class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white font-sans">
-    <div class="min-h-screen flex flex-col">
-      <header class="py-4 px-4 sm:px-6 border-b border-white/10">
-        <nav class="max-w-4xl mx-auto flex items-center justify-center">
-          <a href="/" class="text-xl sm:text-2xl font-bold bg-gradient-to-r from-teal-400 to-cyan-400 bg-clip-text text-transparent hover:from-teal-300 hover:to-cyan-300 transition-all">
-            IMPOSTOR
-          </a>
-        </nav>
-      </header>
-      <main class="flex-1 flex flex-col">
-        <slot />
-      </main>
-      <footer class="py-4 px-4 sm:px-6 border-t border-white/10 text-center text-white/50 text-xs sm:text-sm">
-        Impostor - Encuentra al impostor entre tus amigos
-      </footer>
-    </div>
+  <body class="min-h-svh">
+    <slot />
   </body>
 </html>

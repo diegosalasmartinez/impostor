@@ -1,0 +1,13 @@
+---
+// Logotipo: una carta azafran inclinada con el signo de pregunta, y el nombre.
+interface Props {
+  href?: string;
+}
+const { href } = Astro.props;
+const Tag = href ? 'a' : 'div';
+---
+
+<Tag href={href} class="inline-flex min-h-11 items-center gap-2 text-h3 font-extrabold">
+  <span class="grid h-8 w-[1.625rem] -rotate-6 place-items-center rounded-md bg-primary text-on-primary" aria-hidden="true">?</span>
+  Impostor
+</Tag>

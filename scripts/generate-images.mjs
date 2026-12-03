@@ -15,7 +15,7 @@ const favicon = (await readFile(new URL('favicon.svg', pub), 'utf8'))
   .replace(/<svg[^>]*>/, '')
   .replace('</svg>', '');
 const touchIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" fill="#0f172a"/>
+  <rect width="100" height="100" fill="#131B33"/>
   <g transform="translate(10 10) scale(0.8)">${favicon}</g>
 </svg>`;
 await sharp(Buffer.from(touchIcon)).resize(180, 180).png()

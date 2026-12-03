@@ -7,7 +7,7 @@
 ## Tech Stack
 
 - **Framework**: Astro
-- **Styling**: Tailwind CSS
+- **Styling**: Tailwind CSS 4 with design tokens in `src/styles/global.css` (dark + light themes)
 - **Language**: TypeScript
 - **Persistence**: localStorage (works offline)
 
@@ -18,6 +18,8 @@ src/
 ├── data/words.ts        # Categories and Spanish words
 ├── lib/gameState.ts     # Game logic and state management
 ├── lib/html.ts          # escapeHtml / initial helpers
+├── lib/tones.ts         # Rotating player tones (bg-tone-0..3)
+├── components/          # Wordmark, ThemeToggle, CardsArt
 ├── layouts/Layout.astro # Main layout
 ├── pages/
 │   ├── index.astro      # Home - add players
@@ -59,3 +61,7 @@ pnpm preview   # Preview production build
 ## Available Categories
 
 - Defined in src/data/words.ts
+
+## UI
+
+UI: follow `.claude/ui-profile.md` and the ui-kit skills; record design decisions in its log.

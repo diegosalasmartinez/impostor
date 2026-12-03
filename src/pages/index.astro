@@ -1,319 +1,321 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import Wordmark from '../components/Wordmark.astro';
+import CardsArt from '../components/CardsArt.astro';
 import { getCategoryNames } from '../data/words';
 
 const categories = getCategoryNames();
 ---
 
-<Layout title="Impostor - El Juego de Palabras">
-  <div class="flex-1 flex items-center justify-center px-4 py-6 sm:py-8">
-    <div class="w-full max-w-md">
-      <div class="text-center mb-6 sm:mb-8">
-        <div class="inline-block mb-4 animate-float">
-          <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto bg-gradient-to-br from-teal-500 to-cyan-500 rounded-full flex items-center justify-center shadow-2xl shadow-teal-500/30">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 sm:w-12 sm:h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-        </div>
-        <h1 class="text-3xl sm:text-4xl md:text-5xl font-bold mb-2 sm:mb-3 bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent">
-          IMPOSTOR
-        </h1>
-        <p class="text-white/60 text-base sm:text-lg">
-          Encuentra al impostor entre tus amigos
+<Layout title="Impostor: el juego de palabras para encontrar al impostor">
+  <div class="min-h-svh flex flex-col">
+    <header class="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-4">
+      <Wordmark />
+      <ThemeToggle />
+    </header>
+
+    <main class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-5 pt-6 lg:grid lg:grid-cols-2 lg:content-center lg:items-center lg:gap-16 lg:pt-0 lg:pb-16">
+      <section>
+        <h1 class="text-display">¿Quién no sabe la palabra?</h1>
+        <p class="text-lead text-muted mt-3">
+          Todos reciben la misma palabra menos uno. Den pistas y descubran al impostor.
         </p>
-      </div>
+        <button type="button" class="btn-link -ml-3 mt-2 hidden lg:inline-flex" data-open="how-to-sheet">Cómo se juega</button>
+        <div class="mt-10 hidden lg:block">
+          <CardsArt />
+        </div>
+      </section>
 
-      <!-- Resume Game Banner (hidden by default) -->
-      <div id="resume-banner" class="card mb-4 bg-teal-500/10 border-teal-500/20 hidden">
-        <div class="flex items-center gap-3 mb-3">
-          <div class="w-10 h-10 bg-teal-500/20 rounded-full flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
+      <section class="mt-6 flex flex-1 flex-col gap-4 lg:mt-0" aria-label="Preparar partida">
+        <!-- Partida en curso -->
+        <div id="resume-banner" class="panel hidden p-4">
+          <h2 class="text-h3">Hay una partida en curso</h2>
+          <p id="resume-info" class="text-small text-muted mt-1"></p>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <a href="/game" class="btn btn-secondary flex-1">Continuar partida</a>
+            <button id="discard-game" type="button" class="btn-link" data-confirm="¿Seguro? Toca de nuevo">Descartar</button>
           </div>
-          <div>
-            <h3 class="font-semibold text-sm sm:text-base">Juego en progreso</h3>
-            <p id="resume-info" class="text-white/60 text-xs sm:text-sm"></p>
+        </div>
+
+        <!-- Jugadores -->
+        <div class="panel p-4">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-h3">Jugadores</h2>
+            <span id="players-count" class="text-small text-muted">0 de 10</span>
           </div>
-        </div>
-        <div class="flex gap-2">
-          <a href="/game" class="btn btn-primary flex-1 text-sm text-center">
-            Continuar
-          </a>
-          <button id="discard-game" class="btn btn-secondary text-sm px-4">
-            Descartar
-          </button>
-        </div>
-      </div>
 
-      <div class="card">
-        <h2 class="text-lg sm:text-xl font-semibold mb-3 sm:mb-4 text-center">Agregar Jugadores</h2>
-        <p class="text-white/60 text-xs sm:text-sm mb-4 sm:mb-6 text-center">
-          Necesitas al menos 3 jugadores para comenzar
-        </p>
+          <ul id="players-list" class="mt-3 flex flex-wrap gap-2 empty:hidden" aria-label="Jugadores agregados"></ul>
+          <p id="players-hint" class="text-small text-muted mt-3">Agrega al menos 3 jugadores.</p>
 
-        <div id="players-list" class="space-y-2 sm:space-y-3 mb-4 sm:mb-6 max-h-48 overflow-y-auto">
-          <!-- Players will be added here dynamically -->
-        </div>
-
-        <div class="flex gap-2 mb-4 sm:mb-6">
-          <input
-            type="text"
-            id="player-name"
-            class="input flex-1 text-sm sm:text-base"
-            placeholder="Nombre del jugador"
-            maxlength="20"
-          />
-          <button id="add-player" class="btn btn-secondary whitespace-nowrap px-4" aria-label="Agregar jugador">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-            </svg>
-          </button>
+          <form id="add-player-form" class="mt-3 flex gap-2" autocomplete="off">
+            <label for="player-name" class="sr-only">Nombre del jugador</label>
+            <input
+              type="text"
+              id="player-name"
+              class="input flex-1"
+              placeholder="Nombre"
+              maxlength="20"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="words"
+              spellcheck="false"
+              enterkeyhint="done"
+            />
+            <button id="add-player" type="submit" class="btn btn-secondary">Agregar</button>
+          </form>
+          <p id="error-message" class="text-small text-danger mt-2 hidden" role="alert"></p>
         </div>
 
-        <button id="start-game" class="btn btn-primary w-full text-sm sm:text-base" disabled>
-          Iniciar Juego
+        <!-- Categorias -->
+        <button type="button" class="panel flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left" data-open="categories-sheet">
+          <span class="text-body font-semibold">Categorías</span>
+          <span class="text-small text-muted flex items-center gap-1">
+            <span id="categories-summary">Todas</span>
+            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+          </span>
         </button>
 
-        <p id="error-message" class="text-rose-400 text-xs sm:text-sm mt-3 text-center hidden"></p>
-      </div>
-
-      <div class="mt-4 sm:mt-6 card">
-        <div class="flex items-center justify-between mb-3 sm:mb-4">
-          <h2 class="text-lg sm:text-xl font-semibold flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-            </svg>
-            Categorías
-          </h2>
-          <button id="toggle-categories" class="text-white/60 hover:text-white transition-colors p-1" aria-label="Mostrar categorías" aria-expanded="false" aria-controls="categories-container">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 transition-transform" id="toggle-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
+        <!-- Accion principal: abajo en el telefono, dentro de la columna en desktop -->
+        <div class="action-bar -mx-5 mt-auto lg:static lg:mx-0 lg:mt-2 lg:border-0 lg:bg-transparent lg:p-0">
+          <button id="start-game" type="button" class="btn btn-primary w-full" disabled>Empezar partida</button>
+          <button type="button" class="btn-link lg:hidden" data-open="how-to-sheet">Cómo se juega</button>
         </div>
+      </section>
+    </main>
+  </div>
 
-        <p class="text-white/60 text-xs sm:text-sm mb-3" id="categories-hint">
-          <span id="selected-count">{categories.length}</span> de {categories.length} categorías seleccionadas
-        </p>
-
-        <div id="categories-container" class="hidden">
-          <div class="flex gap-2 mb-3">
-            <button id="select-all" class="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors">
-              Todas
-            </button>
-            <button id="select-none" class="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors">
-              Ninguna
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
-            {categories.map((category) => (
-              <label class="flex items-center gap-2 p-2 rounded-lg bg-white/5 hover:bg-white/10 cursor-pointer transition-colors">
-                <input
-                  type="checkbox"
-                  class="category-checkbox w-4 h-4 rounded border-white/30 bg-white/10 text-teal-500 focus:ring-teal-500 focus:ring-offset-0"
-                  value={category}
-                  checked
-                />
-                <span class="text-xs sm:text-sm truncate">{category}</span>
-              </label>
-            ))}
-          </div>
+  <!-- Hoja de categorias -->
+  <dialog id="categories-sheet" class="sheet" aria-labelledby="categories-title">
+    <div class="flex max-h-[inherit] flex-col">
+      <div class="flex items-center justify-between gap-3 border-b-[1.5px] border-line p-4">
+        <h2 id="categories-title" class="text-h3">Categorías</h2>
+        <div class="flex gap-1">
+          <button id="select-all" type="button" class="btn-link">Todas</button>
+          <button id="select-none" type="button" class="btn-link">Ninguna</button>
         </div>
       </div>
-
-      <div class="mt-6 sm:mt-8 card bg-white/3">
-        <h3 class="font-semibold mb-2 sm:mb-3 flex items-center gap-2 text-sm sm:text-base">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-          Cómo jugar
-        </h3>
-        <ol class="text-white/60 text-xs sm:text-sm space-y-1.5 sm:space-y-2 list-decimal list-inside">
-          <li>Todos reciben la misma palabra, excepto <strong class="text-teal-400">el impostor</strong></li>
-          <li>El impostor solo conoce la categoría</li>
-          <li>Por turnos, cada jugador dice una palabra relacionada</li>
-          <li>Discutan y decidan a quién expulsar</li>
-          <li>Si expulsan al impostor, <strong class="text-emerald-400">ganan los jugadores</strong></li>
-          <li>Si expulsan a otro, <strong class="text-rose-400">gana el impostor</strong></li>
-        </ol>
+      <div class="grid grid-cols-1 gap-1 overflow-y-auto p-2 sm:grid-cols-2">
+        {categories.map((category) => (
+          <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-control px-3 active:bg-panel-2">
+            <input type="checkbox" class="category-checkbox size-5 shrink-0 accent-primary" value={category} checked />
+            <span class="text-body">{category}</span>
+          </label>
+        ))}
+      </div>
+      <div class="border-t-[1.5px] border-line p-4">
+        <p id="categories-error" class="text-small text-danger mb-2 hidden" role="alert">Elige al menos una categoría.</p>
+        <button type="button" class="btn btn-primary w-full" data-close>Listo</button>
       </div>
     </div>
-  </div>
+  </dialog>
+
+  <!-- Hoja de como se juega -->
+  <dialog id="how-to-sheet" class="sheet" aria-labelledby="how-to-title">
+    <div class="flex max-h-[inherit] flex-col">
+      <div class="overflow-y-auto p-5">
+        <h2 id="how-to-title" class="text-h2">Cómo se juega</h2>
+        <ol class="text-body mt-4 flex list-decimal flex-col gap-2 pl-5 marker:font-bold">
+          <li>Pásense el celular. Cada uno ve su carta sin que nadie más mire.</li>
+          <li>Todos tienen la misma palabra menos el impostor, que solo sabe la categoría.</li>
+          <li>Por turnos, cada uno dice una palabra relacionada con la palabra secreta.</li>
+          <li>Conversen y voten a quién expulsar.</li>
+          <li>Si expulsan al impostor, ganan los jugadores. Si no, gana el impostor.</li>
+        </ol>
+      </div>
+      <div class="border-t-[1.5px] border-line p-4">
+        <button type="button" class="btn btn-primary w-full" data-close>Entendido</button>
+      </div>
+    </div>
+  </dialog>
 </Layout>
 
 <script>
   import { createGame, clearGameState, loadGameState, loadSetup } from '../lib/gameState';
   import { escapeHtml } from '../lib/html';
+  import { tone } from '../lib/tones';
 
-  const playersList = document.getElementById('players-list') as HTMLDivElement;
-  const playerNameInput = document.getElementById('player-name') as HTMLInputElement;
-  const addPlayerBtn = document.getElementById('add-player') as HTMLButtonElement;
-  const startGameBtn = document.getElementById('start-game') as HTMLButtonElement;
-  const errorMessage = document.getElementById('error-message') as HTMLParagraphElement;
+  const MAX_PLAYERS = 10;
+  const MIN_PLAYERS = 3;
 
-  const toggleCategoriesBtn = document.getElementById('toggle-categories') as HTMLButtonElement;
-  const toggleIcon = document.querySelector<SVGElement>('#toggle-icon')!;
-  const categoriesContainer = document.getElementById('categories-container') as HTMLDivElement;
-  const selectAllBtn = document.getElementById('select-all') as HTMLButtonElement;
-  const selectNoneBtn = document.getElementById('select-none') as HTMLButtonElement;
-  const selectedCountSpan = document.getElementById('selected-count') as HTMLSpanElement;
-  const categoryCheckboxes = document.querySelectorAll('.category-checkbox') as NodeListOf<HTMLInputElement>;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-  const resumeBanner = document.getElementById('resume-banner') as HTMLDivElement;
-  const resumeInfo = document.getElementById('resume-info') as HTMLParagraphElement;
-  const discardGameBtn = document.getElementById('discard-game') as HTMLButtonElement;
+  const playersList = $<HTMLUListElement>('players-list');
+  const playersCount = $('players-count');
+  const playersHint = $('players-hint');
+  const form = $<HTMLFormElement>('add-player-form');
+  const playerNameInput = $<HTMLInputElement>('player-name');
+  const startGameBtn = $<HTMLButtonElement>('start-game');
+  const errorMessage = $('error-message');
+
+  const categoriesSheet = $<HTMLDialogElement>('categories-sheet');
+  const categoriesSummary = $('categories-summary');
+  const categoriesError = $('categories-error');
+  const categoryCheckboxes = document.querySelectorAll<HTMLInputElement>('.category-checkbox');
+
+  const resumeBanner = $('resume-banner');
+  const resumeInfo = $('resume-info');
+  const discardGameBtn = $<HTMLButtonElement>('discard-game');
 
   let players: string[] = [];
-  let categoriesExpanded = false;
+  let errorTimer: number | undefined;
 
   function showError(message: string) {
     errorMessage.textContent = message;
     errorMessage.classList.remove('hidden');
-    setTimeout(() => {
-      errorMessage.classList.add('hidden');
-    }, 3000);
+    window.clearTimeout(errorTimer);
+    errorTimer = window.setTimeout(() => errorMessage.classList.add('hidden'), 3000);
   }
 
-  function getSelectedCategories(): string[] {
-    return Array.from(categoryCheckboxes)
-      .filter(cb => cb.checked)
-      .map(cb => cb.value);
-  }
+  // --- Jugadores ---
 
-  function updateSelectedCount() {
-    const count = getSelectedCategories().length;
-    selectedCountSpan.textContent = count.toString();
-  }
-
-  function updatePlayersList() {
-    playersList.innerHTML = players.map((name, index) => `
-      <div class="flex items-center justify-between bg-white/5 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 group">
-        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
-          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center text-xs sm:text-sm font-semibold shrink-0">
-            ${index + 1}
-          </div>
-          <span class="font-medium text-sm sm:text-base truncate">${escapeHtml(name)}</span>
-        </div>
-        <button
-          type="button"
-          class="text-white/40 hover:text-rose-400 transition-colors p-1"
-          data-remove="${index}"
-          aria-label="Quitar a ${escapeHtml(name)}"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-          </svg>
+  function renderPlayers() {
+    playersList.innerHTML = players
+      .map(
+        (name, index) => `
+      <li class="chip ${tone(index)}">
+        <span class="truncate">${escapeHtml(name)}</span>
+        <button type="button" class="chip-remove" data-remove="${index}" aria-label="Quitar a ${escapeHtml(name)}">
+          <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
-      </div>
-    `).join('');
+      </li>`,
+      )
+      .join('');
 
-    startGameBtn.disabled = players.length < 3;
+    playersCount.textContent = `${players.length} de ${MAX_PLAYERS}`;
+    const missing = MIN_PLAYERS - players.length;
+    playersHint.textContent =
+      missing >= MIN_PLAYERS ? `Agrega al menos ${MIN_PLAYERS} jugadores.` : missing === 1 ? 'Falta 1 jugador.' : `Faltan ${missing} jugadores.`;
+    playersHint.classList.toggle('hidden', missing <= 0);
+    startGameBtn.disabled = players.length < MIN_PLAYERS;
   }
-
-  playersList.addEventListener('click', (event) => {
-    const btn = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]');
-    if (!btn) return;
-    players.splice(Number(btn.dataset.remove), 1);
-    updatePlayersList();
-  });
 
   function addPlayer() {
     const name = playerNameInput.value.trim();
-
     if (!name) {
-      showError('Por favor ingresa un nombre');
+      showError('Escribe un nombre.');
       return;
     }
-
-    if (players.length >= 10) {
-      showError('Máximo 10 jugadores');
+    if (players.length >= MAX_PLAYERS) {
+      showError(`Pueden jugar hasta ${MAX_PLAYERS}.`);
       return;
     }
-
-    if (players.some(p => p.toLowerCase() === name.toLowerCase())) {
-      showError('Este nombre ya existe');
+    if (players.some((p) => p.toLowerCase() === name.toLowerCase())) {
+      showError(`${name} ya está en la lista.`);
       return;
     }
 
     players.push(name);
     playerNameInput.value = '';
     playerNameInput.focus();
-    updatePlayersList();
+    renderPlayers();
   }
 
-  toggleCategoriesBtn.addEventListener('click', () => {
-    categoriesExpanded = !categoriesExpanded;
-    categoriesContainer.classList.toggle('hidden', !categoriesExpanded);
-    toggleIcon.style.transform = categoriesExpanded ? 'rotate(180deg)' : '';
-    toggleCategoriesBtn.setAttribute('aria-expanded', String(categoriesExpanded));
-    toggleCategoriesBtn.setAttribute('aria-label', categoriesExpanded ? 'Ocultar categorías' : 'Mostrar categorías');
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    addPlayer();
   });
 
-  selectAllBtn.addEventListener('click', () => {
-    categoryCheckboxes.forEach(cb => cb.checked = true);
-    updateSelectedCount();
+  playersList.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]');
+    if (!btn) return;
+    players.splice(Number(btn.dataset.remove), 1);
+    renderPlayers();
   });
 
-  selectNoneBtn.addEventListener('click', () => {
-    categoryCheckboxes.forEach(cb => cb.checked = false);
-    updateSelectedCount();
+  // --- Categorias ---
+
+  function getSelectedCategories(): string[] {
+    return Array.from(categoryCheckboxes)
+      .filter((cb) => cb.checked)
+      .map((cb) => cb.value);
+  }
+
+  function renderCategoriesSummary() {
+    const count = getSelectedCategories().length;
+    categoriesSummary.textContent =
+      count === categoryCheckboxes.length ? 'Todas' : count === 0 ? 'Ninguna' : `${count} de ${categoryCheckboxes.length}`;
+    categoriesError.classList.toggle('hidden', count > 0);
+  }
+
+  $('select-all').addEventListener('click', () => {
+    categoryCheckboxes.forEach((cb) => (cb.checked = true));
+    renderCategoriesSummary();
+  });
+  $('select-none').addEventListener('click', () => {
+    categoryCheckboxes.forEach((cb) => (cb.checked = false));
+    renderCategoriesSummary();
+  });
+  categoryCheckboxes.forEach((cb) => cb.addEventListener('change', renderCategoriesSummary));
+
+  // No se puede cerrar la hoja sin ninguna categoria elegida.
+  categoriesSheet.addEventListener('cancel', (event) => {
+    if (getSelectedCategories().length === 0) event.preventDefault();
   });
 
-  categoryCheckboxes.forEach(cb => {
-    cb.addEventListener('change', updateSelectedCount);
+  // --- Hojas (dialog) ---
+
+  document.querySelectorAll<HTMLElement>('[data-open]').forEach((btn) => {
+    btn.addEventListener('click', () => $<HTMLDialogElement>(btn.dataset.open!).showModal());
+  });
+  document.querySelectorAll<HTMLElement>('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dialog = btn.closest('dialog')!;
+      if (dialog === categoriesSheet && getSelectedCategories().length === 0) {
+        renderCategoriesSummary();
+        return;
+      }
+      dialog.close();
+    });
+  });
+  // Tocar fuera de la hoja la cierra.
+  document.querySelectorAll<HTMLDialogElement>('dialog').forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog && !(dialog === categoriesSheet && getSelectedCategories().length === 0)) {
+        dialog.close();
+      }
+    });
   });
 
-  addPlayerBtn.addEventListener('click', addPlayer);
-
-  playerNameInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing) {
-      addPlayer();
-    }
-  });
+  // --- Empezar ---
 
   startGameBtn.addEventListener('click', () => {
-    if (players.length < 3) {
-      showError('Necesitas al menos 3 jugadores');
-      return;
-    }
-
+    if (players.length < MIN_PLAYERS) return;
     const selectedCategories = getSelectedCategories();
     if (selectedCategories.length === 0) {
-      showError('Selecciona al menos una categoría');
+      categoriesSheet.showModal();
       return;
     }
-
     clearGameState();
     createGame(players, selectedCategories);
     window.location.href = '/game';
   });
 
-  // Precargar los jugadores y categorias de la ultima partida
+  // --- Estado inicial: ultimos jugadores y categorias, partida en curso ---
+
   const savedSetup = loadSetup();
   if (savedSetup) {
-    players = savedSetup.players.slice(0, 10);
-    const known = Array.from(categoryCheckboxes).some(cb => savedSetup.categories.includes(cb.value));
+    players = savedSetup.players.slice(0, MAX_PLAYERS);
+    const known = Array.from(categoryCheckboxes).some((cb) => savedSetup.categories.includes(cb.value));
     if (known) {
-      categoryCheckboxes.forEach(cb => cb.checked = savedSetup.categories.includes(cb.value));
-      updateSelectedCount();
+      categoryCheckboxes.forEach((cb) => (cb.checked = savedSetup.categories.includes(cb.value)));
     }
   }
+  renderPlayers();
+  renderCategoriesSummary();
 
-  updatePlayersList();
-
-  // Check for existing game
   const existingGame = loadGameState();
   if (existingGame) {
-    const playerCount = existingGame.playerScores.length;
-    resumeInfo.textContent = `Ronda ${existingGame.round} · ${playerCount} jugadores`;
+    resumeInfo.textContent = `Ronda ${existingGame.round} · ${existingGame.playerScores.length} jugadores`;
     resumeBanner.classList.remove('hidden');
   }
 
   discardGameBtn.addEventListener('click', () => {
+    if (!discardGameBtn.dataset.armed) {
+      discardGameBtn.dataset.armed = 'true';
+      discardGameBtn.textContent = discardGameBtn.dataset.confirm ?? '¿Seguro?';
+      return;
+    }
     clearGameState();
     resumeBanner.classList.add('hidden');
   });

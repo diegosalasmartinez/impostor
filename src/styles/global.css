@@ -1,78 +1,458 @@
 @import "tailwindcss";
 
+/*
+ * Sistema visual de Impostor. Decisiones y contrastes en .claude/ui-profile.md.
+ * Tema oscuro por defecto (se juega de noche); el claro redefine los mismos tokens.
+ * Los componentes usan solo tokens semanticos: nunca white/black ni la paleta de Tailwind.
+ */
+
 @theme {
-  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  /* ---- Escala tipografica: 8 roles + secret. Usar solo text-display ... text-caption ---- */
+  /* Titular de cada pantalla: 34 → 48 px */
+  --text-display: clamp(2.125rem, 1.7rem + 1.8vw, 3rem);
+  --text-display--line-height: 1.04;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 800;
+  /* Titulo de pagina: 28 → 36 px */
+  --text-h1: clamp(1.75rem, 1.45rem + 1.2vw, 2.25rem);
+  --text-h1--line-height: 1.15;
+  --text-h1--letter-spacing: -0.01em;
+  --text-h1--font-weight: 800;
+  /* Titulo de seccion: 22 → 28 px */
+  --text-h2: clamp(1.375rem, 1.2rem + 0.8vw, 1.75rem);
+  --text-h2--line-height: 1.2;
+  --text-h2--font-weight: 800;
+  /* Titulo de panel o fila: 18 → 20 px */
+  --text-h3: clamp(1.125rem, 1.03rem + 0.4vw, 1.25rem);
+  --text-h3--line-height: 1.3;
+  --text-h3--font-weight: 700;
+  /* Bajada y avisos: 17 → 18 px */
+  --text-lead: clamp(1.0625rem, 1rem + 0.25vw, 1.125rem);
+  --text-lead--line-height: 1.5;
+  /* Lectura: 16 px */
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  /* Chips, filas, textos secundarios: 14 px */
+  --text-small: 0.875rem;
+  --text-small--line-height: 1.5;
+  /* Etiquetas: 12 px */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: 0.04em;
+  /* La palabra secreta en la carta, legible con el brazo estirado. El JS la achica si no entra. */
+  --text-secret: 2.5rem;
+  --text-secret--line-height: 1.05;
+  --text-secret--letter-spacing: -0.02em;
+  --text-secret--font-weight: 800;
+  /* Cuenta regresiva del suspenso: 80 px */
+  --text-count: 5rem;
+  --text-count--line-height: 1;
+  --text-count--font-weight: 800;
+
+  /* ---- Fuente (autoalojada, 400/600/700/800) ---- */
+  --font-sans: "Bricolage Grotesque", system-ui, sans-serif;
+
+  /* ---- Colores: tema oscuro (por defecto). Paleta A "caja de juego" ---- */
+  --color-surface: #131b33; /* fondo */
+  --color-panel: #1e2848; /* paneles */
+  --color-panel-2: #26315a; /* controles secundarios */
+  --color-line: #34416e; /* bordes decorativos */
+  --color-control-line: #6b78a8; /* borde de inputs y botones secundarios: 3.96 sobre fondo */
+  --color-ink: #f5f0e3; /* texto: 15.0 sobre fondo */
+  --color-muted: #b7bdd2; /* secundario: 9.1 fondo, 7.7 panel */
+  --color-primary: #f4b63e; /* azafran: botones principales, dorso de carta */
+  --color-primary-shadow: #b98020;
+  --color-primary-ink: #f4b63e; /* azafran como texto grande: 9.4 sobre fondo */
+  --color-on-primary: #1b1f33; /* 9.0 sobre primary */
+  --color-danger: #ff6b57; /* gano el impostor: 6.1 fondo, 5.2 panel */
+  --color-success: #6ed6ae; /* ganaron los jugadores: 9.7 fondo */
+  --color-paper: #fbf3e2; /* cara de la carta, igual en ambos temas */
+  --color-paper-ink: #1b1f33; /* 14.7 sobre papel */
+  --color-paper-muted: #5b5873; /* 6.2 sobre papel */
+  --color-dot: rgb(255 255 255 / 0.045); /* textura de puntos del fondo */
+  --color-card-shadow: rgb(0 0 0 / 0.28);
+  /* Tonos por jugador: rotan para que nada sea monocromo. Texto on-tone ≥ 7 en todos. */
+  --color-tone-0: #f4b63e;
+  --color-tone-1: #ff8a70;
+  --color-tone-2: #7cc0ff;
+  --color-tone-3: #6ed6ae;
+  --color-on-tone: #1b1f33;
+
+  /* ---- Radios por rol ---- */
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-pill: 9999px;
+}
+
+/* El script en <head> pone data-theme antes de pintar (ver Layout.astro). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+[data-theme="light"] {
+  --color-surface: #e9edf7;
+  --color-panel: #ffffff;
+  --color-panel-2: #dce2f0;
+  --color-line: #c9d0e3;
+  --color-control-line: #7a8199; /* 3.30 sobre fondo */
+  --color-ink: #131b33; /* 14.5 sobre fondo */
+  --color-muted: #3f4766; /* 7.8 fondo, 9.1 panel */
+  --color-primary-shadow: #c9902a;
+  --color-primary-ink: #9a6d00; /* 3.9 sobre fondo, solo texto grande */
+  --color-danger: #b83222; /* 5.1 fondo, 6.0 panel */
+  --color-success: #176b49; /* 5.5 fondo */
+  --color-dot: rgb(19 27 51 / 0.07);
+  --color-card-shadow: rgb(19 27 51 / 0.18);
 }
 
 @layer base {
-  * {
-    @apply box-border;
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
   }
 
-  html {
-    scroll-behavior: smooth;
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--color-ink);
+    background-color: var(--color-surface);
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Textura de puntos de tapete, en una capa aparte para que el fondo siga siendo un color solido. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: radial-gradient(var(--color-dot) 1px, transparent 1.5px);
+    background-size: 18px 18px;
+  }
+  h1 {
+    font-size: var(--text-h1);
+    line-height: var(--text-h1--line-height);
+    letter-spacing: var(--text-h1--letter-spacing);
+    font-weight: var(--text-h1--font-weight);
+  }
+  h2 {
+    font-size: var(--text-h2);
+    line-height: var(--text-h2--line-height);
+    font-weight: var(--text-h2--font-weight);
+  }
+  h3 {
+    font-size: var(--text-h3);
+    line-height: var(--text-h3--line-height);
+    font-weight: var(--text-h3--font-weight);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* Toques rapidos nunca hacen zoom en iPhone (el pellizco sigue funcionando). */
+  button,
+  [role="button"],
+  a,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+
+  /* Quien desactiva el movimiento no ve ninguno. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer components {
+  /* ---- Botones: uno principal por pantalla, abajo y a todo el ancho ---- */
   .btn {
-    @apply px-6 py-3 rounded-xl font-semibold transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3.5rem;
+    padding: 0 1.25rem;
+    border-radius: var(--radius-control);
+    font-size: var(--text-lead);
+    line-height: 1.2;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
   }
 
   .btn-primary {
-    @apply bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 text-white shadow-lg shadow-teal-500/25 hover:shadow-teal-500/40 hover:scale-105 active:scale-95;
+    background-color: var(--color-primary);
+    color: var(--color-on-primary);
+    box-shadow: 0 4px 0 var(--color-primary-shadow);
+  }
+  .btn-primary:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--color-primary-shadow);
+  }
+  /* Deshabilitado se ve deshabilitado: sin color de marca ni relieve. */
+  .btn-primary:disabled {
+    background-color: var(--color-panel-2);
+    color: var(--color-muted);
+    box-shadow: none;
   }
 
   .btn-secondary {
-    @apply bg-white/10 hover:bg-white/20 text-white border border-white/20 hover:border-white/30 hover:scale-105 active:scale-95;
+    min-height: 3rem;
+    background-color: transparent;
+    color: var(--color-ink);
+    border: 1.5px solid var(--color-control-line);
+  }
+  .btn-secondary:active:not(:disabled) {
+    background-color: var(--color-panel-2);
   }
 
-  .btn-danger {
-    @apply bg-gradient-to-r from-rose-500 to-red-500 hover:from-rose-400 hover:to-red-400 text-white shadow-lg shadow-rose-500/25 hover:shadow-rose-500/40 hover:scale-105 active:scale-95;
+  /* Accion secundaria como enlace subrayado, con area de toque de 44 px. */
+  .btn-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: var(--text-body);
+    line-height: 1.2;
+    font-weight: 600;
+    color: var(--color-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--color-control-line);
+    text-underline-offset: 4px;
+    cursor: pointer;
   }
 
-  .btn-success {
-    @apply bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-white shadow-lg shadow-emerald-500/25 hover:shadow-emerald-500/40 hover:scale-105 active:scale-95;
+  /* Boton redondo con icono (tema) o texto corto (Salir). */
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-pill);
+    border: 1.5px solid var(--color-line);
+    color: var(--color-ink);
+    font-size: var(--text-small);
+    line-height: 1.2;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-icon:active {
+    background-color: var(--color-panel-2);
   }
 
-  .card {
-    @apply bg-white/5 backdrop-blur-lg rounded-2xl border border-white/10 p-6;
+  /* ---- Superficies ---- */
+  .panel {
+    background-color: var(--color-panel);
+    border: 1.5px solid var(--color-line);
+    border-radius: var(--radius-card);
   }
 
   .input {
-    @apply w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-white/50 focus:outline-none focus:border-teal-400 focus:ring-2 focus:ring-teal-400/20 transition-all;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0 0.875rem;
+    border-radius: var(--radius-control);
+    border: 1.5px solid var(--color-control-line);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    font-size: 1rem;
+  }
+  .input::placeholder {
+    color: var(--color-muted);
   }
 
-  .glass {
-    @apply bg-white/5 backdrop-blur-xl border border-white/10;
+  /* ---- La carta: dorso a rayas y cara de papel, un poco inclinada ---- */
+  .play-card {
+    position: relative;
+    width: min(18.75rem, 78vw, calc(var(--card-max-h, 52svh) * 0.75));
+    aspect-ratio: 3 / 4;
+    rotate: -2deg;
+    perspective: 1200px;
   }
-}
+  .play-card-inner {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
+  }
+  .play-card[data-flipped="true"] .play-card-inner {
+    transform: rotateY(180deg);
+  }
+  .play-card-face {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-card);
+    backface-visibility: hidden;
+    box-shadow: 0 10px 0 var(--color-card-shadow);
+  }
+  .card-back {
+    display: grid;
+    place-items: center;
+    background-color: var(--color-primary);
+    background-image: repeating-linear-gradient(45deg, transparent 0 14px, rgb(27 31 51 / 0.12) 14px 28px);
+    border: 10px solid var(--color-paper);
+  }
+  .card-back-mark {
+    display: grid;
+    place-items: center;
+    width: 40%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background-color: var(--color-paper);
+    color: var(--color-paper-ink);
+    font-size: var(--text-count);
+    line-height: 1;
+    font-weight: 800;
+  }
+  .card-front {
+    transform: rotateY(180deg);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.5rem;
+    background-color: var(--color-paper);
+    color: var(--color-paper-ink);
+    border: 1.5px solid var(--color-line);
+    overflow: hidden;
+  }
+  .card-corner {
+    font-size: var(--text-caption);
+    line-height: var(--text-caption--line-height);
+    letter-spacing: 0.08em;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--color-paper-muted);
+  }
+  .card-hint {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    color: var(--color-paper-muted);
+  }
 
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0);
+  /* Mini carta para mostrar la palabra en el resultado. */
+  .mini-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.875rem 1rem;
+    border-radius: var(--radius-control);
+    background-color: var(--color-paper);
+    color: var(--color-paper-ink);
+    rotate: -1deg;
+    box-shadow: 0 5px 0 var(--color-card-shadow);
   }
-  50% {
-    transform: translateY(-10px);
-  }
-}
 
-@keyframes shake {
-  0%, 100% {
-    transform: translateX(0);
+  /* ---- Filas de jugadores (orden, votacion, puntaje) ---- */
+  .player-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0 1rem;
+    border-radius: var(--radius-control);
+    background-color: var(--color-panel);
+    border: 1.5px solid var(--color-line);
+    font-size: var(--text-lead);
+    line-height: 1.2;
+    font-weight: 600;
+    text-align: left;
   }
-  10%, 30%, 50%, 70%, 90% {
-    transform: translateX(-5px);
+  button.player-row {
+    cursor: pointer;
   }
-  20%, 40%, 60%, 80% {
-    transform: translateX(5px);
+  .player-row[aria-pressed="true"] {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary-shadow);
+    color: var(--color-on-primary);
   }
-}
+  .player-row.is-first {
+    border-color: var(--color-primary);
+  }
+  .dot {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    font-size: var(--text-small);
+    line-height: 1;
+    font-weight: 800;
+    color: var(--color-on-tone);
+  }
 
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-}
+  /* Chips de jugadores en el inicio */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    min-height: 2.75rem;
+    padding: 0 0 0 0.875rem;
+    border-radius: var(--radius-pill);
+    font-size: var(--text-body);
+    line-height: 1.2;
+    font-weight: 600;
+    color: var(--color-on-tone);
+    max-width: 100%;
+  }
+  .chip-remove {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .chip-remove:active {
+    background-color: rgb(0 0 0 / 0.12);
+  }
 
-.animate-shake {
-  animation: shake 0.5s ease-in-out;
+  /* Barra inferior con la accion principal, fija abajo en el telefono. */
+  .action-bar {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem 1.25rem max(1rem, env(safe-area-inset-bottom));
+    background-color: var(--color-surface);
+    border-top: 1.5px solid var(--color-line);
+  }
+
+  /* Hoja/dialogo (categorias, como se juega) */
+  .sheet {
+    width: min(32rem, calc(100% - 2rem));
+    max-height: min(40rem, calc(100svh - 2rem));
+    margin: auto;
+    padding: 0;
+    border: 1.5px solid var(--color-line);
+    border-radius: var(--radius-card);
+    background-color: var(--color-panel);
+    color: var(--color-ink);
+  }
+  .sheet::backdrop {
+    background-color: rgb(8 12 24 / 0.6);
+  }
 }
