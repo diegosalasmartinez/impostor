@@ -11,7 +11,8 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "astro": "astro"
+    "astro": "astro",
+    "images": "node scripts/generate-images.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.7",
@@ -22,6 +23,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3"
   }
 }

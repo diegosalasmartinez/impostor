@@ -17,6 +17,7 @@
 src/
 ├── data/words.ts        # Categories and Spanish words
 ├── lib/gameState.ts     # Game logic and state management
+├── lib/html.ts          # escapeHtml / initial helpers
 ├── layouts/Layout.astro # Main layout
 ├── pages/
 │   ├── index.astro      # Home - add players
@@ -48,6 +49,12 @@ pnpm preview   # Preview production build
 - Multiple rounds with scoreboard
 - Spanish word categories
 - Category selection before game start (collapsible UI with select all/none)
+- Last players and categories are remembered (`impostor_setup` in localStorage)
+- Reveal screen looks identical for impostor and players (only text changes) so onlookers can't tell
+- Random discussion starter + turn order; short suspense countdown before results
+- Words don't repeat within a game (`usedWords`)
+- Any user text inserted via `innerHTML` must go through `escapeHtml` (`src/lib/html.ts`)
+- `pnpm images` regenerates `og-image.png` / `apple-touch-icon.png` from the SVGs in `public/`
 
 ## Available Categories
 

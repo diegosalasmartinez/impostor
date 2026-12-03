@@ -66,7 +66,7 @@ const categories = getCategoryNames();
             placeholder="Nombre del jugador"
             maxlength="20"
           />
-          <button id="add-player" class="btn btn-secondary whitespace-nowrap px-4">
+          <button id="add-player" class="btn btn-secondary whitespace-nowrap px-4" aria-label="Agregar jugador">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
             </svg>
@@ -88,7 +88,7 @@ const categories = getCategoryNames();
             </svg>
             Categorías
           </h2>
-          <button id="toggle-categories" class="text-white/60 hover:text-white transition-colors p-1">
+          <button id="toggle-categories" class="text-white/60 hover:text-white transition-colors p-1" aria-label="Mostrar categorías" aria-expanded="false" aria-controls="categories-container">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 transition-transform" id="toggle-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
             </svg>
@@ -146,7 +146,8 @@ const categories = getCategoryNames();
 </Layout>
 
 <script>
-  import { createGame, clearGameState, loadGameState } from '../lib/gameState';
+  import { createGame, clearGameState, loadGameState, loadSetup } from '../lib/gameState';
+  import { escapeHtml } from '../lib/html';
 
   const playersList = document.getElementById('players-list') as HTMLDivElement;
   const playerNameInput = document.getElementById('player-name') as HTMLInputElement;
@@ -191,33 +192,34 @@ const categories = getCategoryNames();
   function updatePlayersList() {
     playersList.innerHTML = players.map((name, index) => `
       <div class="flex items-center justify-between bg-white/5 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 group">
-        <div class="flex items-center gap-2 sm:gap-3">
-          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center text-xs sm:text-sm font-semibold">
+        <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center text-xs sm:text-sm font-semibold shrink-0">
             ${index + 1}
           </div>
-          <span class="font-medium text-sm sm:text-base">${name}</span>
+          <span class="font-medium text-sm sm:text-base truncate">${escapeHtml(name)}</span>
         </div>
         <button
+          type="button"
           class="text-white/40 hover:text-rose-400 transition-colors p-1"
           data-remove="${index}"
+          aria-label="Quitar a ${escapeHtml(name)}"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
     `).join('');
 
-    playersList.querySelectorAll('[data-remove]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const index = parseInt((btn as HTMLElement).dataset.remove || '0');
-        players.splice(index, 1);
-        updatePlayersList();
-      });
-    });
-
     startGameBtn.disabled = players.length < 3;
   }
+
+  playersList.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]');
+    if (!btn) return;
+    players.splice(Number(btn.dataset.remove), 1);
+    updatePlayersList();
+  });
 
   function addPlayer() {
     const name = playerNameInput.value.trim();
@@ -247,6 +249,8 @@ const categories = getCategoryNames();
     categoriesExpanded = !categoriesExpanded;
     categoriesContainer.classList.toggle('hidden', !categoriesExpanded);
     toggleIcon.style.transform = categoriesExpanded ? 'rotate(180deg)' : '';
+    toggleCategoriesBtn.setAttribute('aria-expanded', String(categoriesExpanded));
+    toggleCategoriesBtn.setAttribute('aria-label', categoriesExpanded ? 'Ocultar categorías' : 'Mostrar categorías');
   });
 
   selectAllBtn.addEventListener('click', () => {
@@ -265,8 +269,8 @@ const categories = getCategoryNames();
 
   addPlayerBtn.addEventListener('click', addPlayer);
 
-  playerNameInput.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') {
+  playerNameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
       addPlayer();
     }
   });
@@ -287,6 +291,17 @@ const categories = getCategoryNames();
     createGame(players, selectedCategories);
     window.location.href = '/game';
   });
+
+  // Precargar los jugadores y categorias de la ultima partida
+  const savedSetup = loadSetup();
+  if (savedSetup) {
+    players = savedSetup.players.slice(0, 10);
+    const known = Array.from(categoryCheckboxes).some(cb => savedSetup.categories.includes(cb.value));
+    if (known) {
+      categoryCheckboxes.forEach(cb => cb.checked = savedSetup.categories.includes(cb.value));
+      updateSelectedCount();
+    }
+  }
 
   updatePlayersList();
 

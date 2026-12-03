@@ -9,7 +9,7 @@ import Layout from '../layouts/Layout.astro';
       <div id="no-game" class="text-center hidden">
         <div class="card">
           <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-4 bg-rose-500/20 rounded-full flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 sm:w-8 sm:h-8 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 sm:w-8 sm:h-8 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
           </div>
@@ -22,9 +22,14 @@ import Layout from '../layouts/Layout.astro';
       <!-- Reveal Phase -->
       <div id="reveal-phase" class="hidden">
         <div class="text-center mb-4 sm:mb-6">
-          <p id="round-badge-reveal" class="inline-block px-3 py-1 bg-teal-500/20 border border-teal-500/30 rounded-full text-teal-400 text-xs sm:text-sm font-semibold mb-3"></p>
+          <p class="round-badge inline-block px-3 py-1 bg-teal-500/20 border border-teal-500/30 rounded-full text-teal-400 text-xs sm:text-sm font-semibold mb-3"></p>
           <h2 class="text-xl sm:text-2xl font-bold mb-2">Turno de ver la palabra</h2>
           <p class="text-white/60 text-sm sm:text-base">Pasa el dispositivo al siguiente jugador</p>
+        </div>
+
+        <div id="word-changed-notice" class="hidden card mb-4 bg-amber-500/10 border-amber-500/20 text-center" role="status">
+          <p class="text-amber-300 text-sm font-semibold">Se cambió la palabra</p>
+          <p class="text-white/60 text-xs sm:text-sm mt-1">Todos deben volver a ver su palabra, empezando por el primero.</p>
         </div>
 
         <!-- Waiting for player -->
@@ -39,40 +44,27 @@ import Layout from '../layouts/Layout.astro';
           </button>
         </div>
 
-        <!-- Showing word -->
+        <!-- Showing word: misma forma y colores para jugador e impostor, para que nadie pueda adivinar de reojo -->
         <div id="reveal-showing" class="card text-center hidden">
-          <div id="reveal-impostor-badge" class="hidden mb-4">
-            <span class="inline-block px-3 sm:px-4 py-1.5 sm:py-2 bg-rose-500/20 border border-rose-500/30 rounded-full text-rose-400 text-xs sm:text-sm font-semibold animate-pulse">
-              ERES EL IMPOSTOR
-            </span>
-          </div>
-          <div id="reveal-player-badge" class="hidden mb-4">
-            <span class="inline-block px-3 sm:px-4 py-1.5 sm:py-2 bg-emerald-500/20 border border-emerald-500/30 rounded-full text-emerald-400 text-xs sm:text-sm font-semibold">
-              JUGADOR
-            </span>
-          </div>
+          <p class="text-white/60 text-xs sm:text-sm mb-4"><span id="reveal-showing-name"></span>, esto es solo para ti</p>
 
           <div class="mb-4">
             <p class="text-white/60 text-xs sm:text-sm mb-1">Categoría</p>
             <p id="reveal-category" class="text-base sm:text-lg font-semibold text-teal-400"></p>
           </div>
 
-          <div id="reveal-word-container" class="mb-6">
-            <p class="text-white/60 text-xs sm:text-sm mb-1">Tu palabra</p>
-            <p id="reveal-word" class="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-white to-white/80 bg-clip-text text-transparent"></p>
+          <div class="mb-4">
+            <p id="reveal-word-label" class="text-white/60 text-xs sm:text-sm mb-1"></p>
+            <p id="reveal-word" class="text-2xl sm:text-3xl font-bold min-h-[2.5rem] break-words"></p>
           </div>
 
-          <div id="reveal-impostor-hint" class="hidden mb-6 p-3 sm:p-4 bg-rose-500/10 rounded-xl border border-rose-500/20">
-            <p class="text-rose-300 text-xs sm:text-sm">
-              No conoces la palabra exacta. Escucha a los demás y trata de adivinar sin delatarte.
-            </p>
-          </div>
+          <p id="reveal-hint" class="mb-6 p-3 sm:p-4 bg-white/5 rounded-xl border border-white/10 text-white/70 text-xs sm:text-sm"></p>
 
           <button id="reveal-next-btn" class="btn btn-secondary w-full text-sm sm:text-base">
             Entendido, siguiente jugador
           </button>
-          <button id="reveal-skip-btn" class="btn w-full text-sm sm:text-base mt-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white/60 hover:text-white">
-            Saltar palabra (muy difícil)
+          <button id="reveal-skip-btn" data-confirm="¿Seguro? Todos verán una palabra nueva" class="skip-btn btn w-full text-sm sm:text-base mt-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white/60 hover:text-white">
+            Cambiar palabra (muy difícil)
           </button>
         </div>
       </div>
@@ -80,14 +72,16 @@ import Layout from '../layouts/Layout.astro';
       <!-- Discussion Phase -->
       <div id="discussion-phase" class="hidden">
         <div class="text-center mb-4 sm:mb-6">
-          <p id="round-badge-discussion" class="inline-block px-3 py-1 bg-teal-500/20 border border-teal-500/30 rounded-full text-teal-400 text-xs sm:text-sm font-semibold mb-3"></p>
+          <p class="round-badge inline-block px-3 py-1 bg-teal-500/20 border border-teal-500/30 rounded-full text-teal-400 text-xs sm:text-sm font-semibold mb-3"></p>
           <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-4 bg-gradient-to-br from-amber-500 to-orange-500 rounded-full flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z" />
             </svg>
           </div>
           <h2 class="text-xl sm:text-2xl font-bold mb-2">Hora de discutir</h2>
-          <p class="text-white/60 text-sm sm:text-base">Cada jugador dice una palabra relacionada</p>
+          <p class="text-white/60 text-sm sm:text-base">
+            Empieza <strong id="discussion-starter" class="text-teal-400"></strong>. Cada uno dice una palabra relacionada, en este orden.
+          </p>
         </div>
 
         <div class="card mb-4">
@@ -97,16 +91,16 @@ import Layout from '../layouts/Layout.astro';
           </div>
 
           <div class="border-t border-white/10 pt-4">
-            <h3 class="font-semibold mb-3 text-sm sm:text-base">Jugadores:</h3>
-            <div id="discussion-players" class="grid grid-cols-2 gap-2">
+            <h3 class="font-semibold mb-3 text-sm sm:text-base">Orden de pistas</h3>
+            <ol id="discussion-players" class="grid grid-cols-2 gap-2">
               <!-- Players list -->
-            </div>
+            </ol>
           </div>
         </div>
 
         <div class="card bg-amber-500/10 border-amber-500/20 mb-4 sm:mb-6">
           <h4 class="font-semibold text-amber-400 mb-2 flex items-center gap-2 text-sm sm:text-base">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             Consejo
@@ -117,16 +111,16 @@ import Layout from '../layouts/Layout.astro';
         </div>
 
         <button id="start-voting-btn" class="btn btn-danger w-full text-sm sm:text-base">
-          Elegir a quien expulsar
+          Elegir a quién expulsar
         </button>
       </div>
 
       <!-- Voting Phase (Host selects) -->
       <div id="voting-phase" class="hidden">
         <div class="text-center mb-4 sm:mb-6">
-          <p id="round-badge-voting" class="inline-block px-3 py-1 bg-teal-500/20 border border-teal-500/30 rounded-full text-teal-400 text-xs sm:text-sm font-semibold mb-3"></p>
+          <p class="round-badge inline-block px-3 py-1 bg-teal-500/20 border border-teal-500/30 rounded-full text-teal-400 text-xs sm:text-sm font-semibold mb-3"></p>
           <div class="w-14 h-14 sm:w-16 sm:h-16 mx-auto mb-4 bg-gradient-to-br from-rose-500 to-red-500 rounded-full flex items-center justify-center">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 sm:w-8 sm:h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
             </svg>
           </div>
@@ -135,20 +129,25 @@ import Layout from '../layouts/Layout.astro';
         </div>
 
         <div class="card">
-          <p class="text-white/60 text-xs sm:text-sm text-center mb-4">Toca al jugador que será expulsado:</p>
-
-          <div id="voting-options" class="space-y-2 sm:space-y-3 mb-4 sm:mb-6">
+          <div id="voting-options" class="space-y-2 sm:space-y-3 mb-4 sm:mb-6" role="group" aria-label="Jugadores">
             <!-- Voting options -->
           </div>
 
           <button id="confirm-eject-btn" class="btn btn-danger w-full text-sm sm:text-base" disabled>
-            Confirmar Expulsión
+            Confirmar expulsión
           </button>
 
-          <button id="skip-round-btn" class="btn btn-secondary w-full text-sm sm:text-base mt-3">
-            Saltar Ronda (nadie sabe la palabra)
+          <button id="skip-round-btn" data-confirm="¿Seguro? Se repartirá una palabra nueva" class="skip-btn btn btn-secondary w-full text-sm sm:text-base mt-3">
+            Repetir ronda con otra palabra
           </button>
         </div>
+      </div>
+
+      <!-- Suspense: breve pausa antes de revelar si era el impostor -->
+      <div id="suspense-phase" class="hidden text-center" aria-live="polite">
+        <p class="text-white/60 text-sm sm:text-base mb-2">¿Era el impostor?</p>
+        <p id="suspense-name" class="text-3xl sm:text-4xl font-bold mb-8 break-words"></p>
+        <p id="suspense-count" class="text-7xl font-bold text-teal-400 tabular-nums"></p>
       </div>
 
       <!-- Results Phase -->
@@ -159,103 +158,97 @@ import Layout from '../layouts/Layout.astro';
 
         <div class="flex flex-col gap-3 mt-6">
           <button id="next-round-btn" class="btn btn-primary w-full text-sm sm:text-base">
-            Siguiente Ronda
+            Siguiente ronda
           </button>
-          <a href="/" class="btn btn-secondary w-full text-center text-sm sm:text-base">
-            Terminar Juego
-          </a>
+          <button id="end-game-btn" class="btn btn-secondary w-full text-sm sm:text-base">
+            Terminar juego
+          </button>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- Muestra la fase guardada antes de que cargue el JS, para evitar un pantallazo vacío -->
+  <script is:inline>
+    (function () {
+      var phase = null;
+      try {
+        var raw = localStorage.getItem('impostor_game_state');
+        phase = raw ? JSON.parse(raw).phase : null;
+      } catch (e) {}
+      var el = document.getElementById(phase ? phase + '-phase' : 'no-game');
+      (el || document.getElementById('no-game')).classList.remove('hidden');
+    })();
+  </script>
 </Layout>
 
 <script>
   import {
     loadGameState,
-    saveGameState,
     markPlayerSeen,
     startVoting,
     ejectPlayer,
     startNewRound,
     skipRound,
     didImpostorWin,
-    type GameState
+    clearGameState,
+    getDiscussionOrder,
+    type GameState,
   } from '../lib/gameState';
+  import { escapeHtml, initial } from '../lib/html';
 
-  const noGameEl = document.getElementById('no-game') as HTMLDivElement;
-  const revealPhaseEl = document.getElementById('reveal-phase') as HTMLDivElement;
-  const discussionPhaseEl = document.getElementById('discussion-phase') as HTMLDivElement;
-  const votingPhaseEl = document.getElementById('voting-phase') as HTMLDivElement;
-  const resultsPhaseEl = document.getElementById('results-phase') as HTMLDivElement;
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-  const roundBadgeReveal = document.getElementById('round-badge-reveal') as HTMLParagraphElement;
-  const roundBadgeDiscussion = document.getElementById('round-badge-discussion') as HTMLParagraphElement;
-  const roundBadgeVoting = document.getElementById('round-badge-voting') as HTMLParagraphElement;
+  const phaseEls = {
+    none: $('no-game'),
+    reveal: $('reveal-phase'),
+    discussion: $('discussion-phase'),
+    voting: $('voting-phase'),
+    suspense: $('suspense-phase'),
+    results: $('results-phase'),
+  };
+  type PhaseName = keyof typeof phaseEls;
 
-  const revealWaitingEl = document.getElementById('reveal-waiting') as HTMLDivElement;
-  const revealShowingEl = document.getElementById('reveal-showing') as HTMLDivElement;
-  const revealPlayerInitialEl = document.getElementById('reveal-player-initial') as HTMLSpanElement;
-  const revealPlayerNameEl = document.getElementById('reveal-player-name') as HTMLSpanElement;
-  const revealShowBtn = document.getElementById('reveal-show-btn') as HTMLButtonElement;
-  const revealImpostorBadgeEl = document.getElementById('reveal-impostor-badge') as HTMLDivElement;
-  const revealPlayerBadgeEl = document.getElementById('reveal-player-badge') as HTMLDivElement;
-  const revealCategoryEl = document.getElementById('reveal-category') as HTMLParagraphElement;
-  const revealWordEl = document.getElementById('reveal-word') as HTMLParagraphElement;
-  const revealWordContainerEl = document.getElementById('reveal-word-container') as HTMLDivElement;
-  const revealImpostorHintEl = document.getElementById('reveal-impostor-hint') as HTMLDivElement;
-  const revealNextBtn = document.getElementById('reveal-next-btn') as HTMLButtonElement;
-  const revealSkipBtn = document.getElementById('reveal-skip-btn') as HTMLButtonElement;
+  const wordChangedNotice = $('word-changed-notice');
+  const revealWaitingEl = $('reveal-waiting');
+  const revealShowingEl = $('reveal-showing');
+  const revealPlayerInitialEl = $('reveal-player-initial');
+  const revealPlayerNameEl = $('reveal-player-name');
+  const revealShowingNameEl = $('reveal-showing-name');
+  const revealCategoryEl = $('reveal-category');
+  const revealWordLabelEl = $('reveal-word-label');
+  const revealWordEl = $('reveal-word');
+  const revealHintEl = $('reveal-hint');
 
-  const discussionCategoryEl = document.getElementById('discussion-category') as HTMLSpanElement;
-  const discussionPlayersEl = document.getElementById('discussion-players') as HTMLDivElement;
-  const startVotingBtn = document.getElementById('start-voting-btn') as HTMLButtonElement;
+  const discussionStarterEl = $('discussion-starter');
+  const discussionCategoryEl = $('discussion-category');
+  const discussionPlayersEl = $('discussion-players');
 
-  const votingOptionsEl = document.getElementById('voting-options') as HTMLDivElement;
-  const confirmEjectBtn = document.getElementById('confirm-eject-btn') as HTMLButtonElement;
-  const skipRoundBtn = document.getElementById('skip-round-btn') as HTMLButtonElement;
+  const votingOptionsEl = $('voting-options');
+  const confirmEjectBtn = $<HTMLButtonElement>('confirm-eject-btn');
 
-  const resultsContentEl = document.getElementById('results-content') as HTMLDivElement;
-  const nextRoundBtn = document.getElementById('next-round-btn') as HTMLButtonElement;
+  const suspenseNameEl = $('suspense-name');
+  const suspenseCountEl = $('suspense-count');
+
+  const resultsContentEl = $('results-content');
 
   let gameState: GameState | null = null;
   let selectedEject: string | null = null;
 
+  function showPhase(phase: PhaseName) {
+    for (const [name, el] of Object.entries(phaseEls)) {
+      el.classList.toggle('hidden', name !== phase);
+    }
+    window.scrollTo({ top: 0 });
+  }
+
   function updateRoundBadges() {
     if (!gameState) return;
     const text = `Ronda ${gameState.round}`;
-    roundBadgeReveal.textContent = text;
-    roundBadgeDiscussion.textContent = text;
-    roundBadgeVoting.textContent = text;
+    document.querySelectorAll('.round-badge').forEach((el) => (el.textContent = text));
   }
 
-  function hideAllPhases() {
-    noGameEl.classList.add('hidden');
-    revealPhaseEl.classList.add('hidden');
-    discussionPhaseEl.classList.add('hidden');
-    votingPhaseEl.classList.add('hidden');
-    resultsPhaseEl.classList.add('hidden');
-  }
-
-  function showPhase(phase: string) {
-    hideAllPhases();
-    switch (phase) {
-      case 'reveal':
-        revealPhaseEl.classList.remove('hidden');
-        break;
-      case 'discussion':
-        discussionPhaseEl.classList.remove('hidden');
-        break;
-      case 'voting':
-        votingPhaseEl.classList.remove('hidden');
-        break;
-      case 'results':
-        resultsPhaseEl.classList.remove('hidden');
-        break;
-      default:
-        noGameEl.classList.remove('hidden');
-    }
-  }
+  // --- Reveal ---
 
   function renderRevealPhase() {
     if (!gameState) return;
@@ -264,16 +257,15 @@ import Layout from '../layouts/Layout.astro';
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     if (!currentPlayer) {
       gameState.phase = 'discussion';
-      saveGameState(gameState);
-      renderDiscussionPhase();
-      showPhase('discussion');
+      renderPhase();
       return;
     }
 
+    wordChangedNotice.classList.toggle('hidden', !gameState.wordChanged);
     revealWaitingEl.classList.remove('hidden');
     revealShowingEl.classList.add('hidden');
 
-    revealPlayerInitialEl.textContent = currentPlayer.name.charAt(0).toUpperCase();
+    revealPlayerInitialEl.textContent = Array.from(currentPlayer.name)[0]?.toUpperCase() ?? '?';
     revealPlayerNameEl.textContent = currentPlayer.name;
   }
 
@@ -283,126 +275,144 @@ import Layout from '../layouts/Layout.astro';
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     if (!currentPlayer) return;
 
+    wordChangedNotice.classList.add('hidden');
     revealWaitingEl.classList.add('hidden');
     revealShowingEl.classList.remove('hidden');
+    resetConfirmButtons();
 
+    revealShowingNameEl.textContent = currentPlayer.name;
     revealCategoryEl.textContent = gameState.category;
 
+    // Misma estructura y colores en ambos casos: solo cambia el texto.
     if (currentPlayer.isImpostor) {
-      revealImpostorBadgeEl.classList.remove('hidden');
-      revealPlayerBadgeEl.classList.add('hidden');
-      revealWordContainerEl.classList.add('hidden');
-      revealImpostorHintEl.classList.remove('hidden');
+      revealWordLabelEl.textContent = 'No tienes palabra';
+      revealWordEl.textContent = 'Eres el impostor';
+      revealHintEl.textContent = 'Escucha las pistas de los demás y trata de pasar desapercibido.';
     } else {
-      revealImpostorBadgeEl.classList.add('hidden');
-      revealPlayerBadgeEl.classList.remove('hidden');
-      revealWordContainerEl.classList.remove('hidden');
-      revealImpostorHintEl.classList.add('hidden');
+      revealWordLabelEl.textContent = 'Tu palabra';
       revealWordEl.textContent = gameState.word;
+      revealHintEl.textContent = 'Da pistas que muestren que la conoces, sin regalársela al impostor.';
     }
   }
 
   function nextPlayer() {
     if (!gameState) return;
-
     const currentPlayer = gameState.players[gameState.currentPlayerIndex];
     if (currentPlayer) {
-      gameState = markPlayerSeen(currentPlayer.id);
+      gameState = markPlayerSeen(gameState, currentPlayer.id);
     }
-
-    if (!gameState) return;
-
-    if (gameState.phase === 'discussion') {
-      renderDiscussionPhase();
-      showPhase('discussion');
-    } else {
-      renderRevealPhase();
-    }
+    renderPhase();
   }
+
+  // --- Discussion ---
 
   function renderDiscussionPhase() {
     if (!gameState) return;
     updateRoundBadges();
 
+    const order = getDiscussionOrder(gameState);
+    discussionStarterEl.textContent = order[0]?.name ?? '';
     discussionCategoryEl.textContent = gameState.category;
 
-    discussionPlayersEl.innerHTML = gameState.players.map((player, index) => `
-      <div class="flex items-center gap-2 p-2 sm:p-3 bg-white/5 rounded-xl">
-        <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center text-xs sm:text-sm font-semibold shrink-0">
+    discussionPlayersEl.innerHTML = order
+      .map(
+        (player, index) => `
+      <li class="flex items-center gap-2 p-2 sm:p-3 rounded-xl ${index === 0 ? 'bg-teal-500/15 border border-teal-500/30' : 'bg-white/5'}">
+        <span class="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center text-xs sm:text-sm font-semibold shrink-0">
           ${index + 1}
-        </div>
-        <span class="font-medium text-xs sm:text-sm truncate">${player.name}</span>
-      </div>
-    `).join('');
+        </span>
+        <span class="font-medium text-xs sm:text-sm truncate">${escapeHtml(player.name)}</span>
+      </li>
+    `,
+      )
+      .join('');
   }
+
+  // --- Voting ---
 
   function renderVotingPhase() {
     if (!gameState) return;
     updateRoundBadges();
+    resetConfirmButtons();
 
     selectedEject = null;
     confirmEjectBtn.disabled = true;
 
-    votingOptionsEl.innerHTML = gameState.players.map(player => `
+    votingOptionsEl.innerHTML = gameState.players
+      .map(
+        (player) => `
       <button
-        class="voting-option w-full p-3 sm:p-4 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-teal-400/50 rounded-xl text-left transition-all flex items-center gap-3"
-        data-player-id="${player.id}"
+        type="button"
+        aria-pressed="false"
+        class="voting-option w-full p-3 sm:p-4 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-left transition-colors flex items-center gap-3 aria-pressed:border-rose-400 aria-pressed:bg-rose-500/20"
+        data-player-id="${escapeHtml(player.id)}"
       >
-        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center font-semibold text-sm sm:text-base shrink-0">
-          ${player.name.charAt(0).toUpperCase()}
-        </div>
-        <span class="font-medium text-sm sm:text-base truncate">${player.name}</span>
+        <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-teal-500 to-cyan-500 flex items-center justify-center font-semibold text-sm sm:text-base shrink-0">
+          ${initial(player.name)}
+        </span>
+        <span class="font-medium text-sm sm:text-base truncate">${escapeHtml(player.name)}</span>
       </button>
-    `).join('');
-
-    votingOptionsEl.querySelectorAll('.voting-option').forEach(btn => {
-      btn.addEventListener('click', () => {
-        votingOptionsEl.querySelectorAll('.voting-option').forEach(b => {
-          b.classList.remove('border-rose-400', 'bg-rose-500/20');
-          b.classList.add('border-white/10');
-        });
-
-        btn.classList.remove('border-white/10');
-        btn.classList.add('border-rose-400', 'bg-rose-500/20');
-
-        selectedEject = (btn as HTMLElement).dataset.playerId || null;
-        confirmEjectBtn.disabled = false;
-      });
-    });
+    `,
+      )
+      .join('');
   }
 
-  function confirmEjection() {
+  votingOptionsEl.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('.voting-option');
+    if (!btn) return;
+
+    votingOptionsEl.querySelectorAll('.voting-option').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    btn.setAttribute('aria-pressed', 'true');
+
+    selectedEject = btn.dataset.playerId ?? null;
+    confirmEjectBtn.disabled = !selectedEject;
+  });
+
+  // --- Suspense + Results ---
+
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  async function playSuspense(name: string) {
+    showPhase('suspense');
+    suspenseNameEl.textContent = name;
+    const steps = prefersReducedMotion ? ['…'] : ['3', '2', '1'];
+    for (const step of steps) {
+      suspenseCountEl.textContent = step;
+      await new Promise((resolve) => setTimeout(resolve, 800));
+    }
+  }
+
+  async function confirmEjection() {
     if (!gameState || !selectedEject) return;
+    confirmEjectBtn.disabled = true;
 
-    gameState = ejectPlayer(selectedEject);
+    gameState = ejectPlayer(gameState, selectedEject);
+    const ejected = gameState.players.find((p) => p.id === gameState!.ejectedPlayerId);
 
-    if (!gameState) return;
-
-    showPhase('results');
-    renderResultsPhase();
+    await playSuspense(ejected?.name ?? '');
+    renderPhase();
   }
 
   function renderResultsPhase() {
     if (!gameState) return;
 
     const impostorWon = didImpostorWin(gameState);
-    const impostor = gameState.players.find(p => p.isImpostor);
-    const ejectedPlayer = gameState.players.find(p => p.id === gameState!.ejectedPlayerId);
+    const impostor = gameState.players.find((p) => p.isImpostor);
+    const ejectedPlayer = gameState.players.find((p) => p.id === gameState!.ejectedPlayerId);
 
     let resultHTML = '';
 
-    // Round result header
     resultHTML += `<p class="inline-block px-3 py-1 bg-white/10 rounded-full text-white/60 text-xs sm:text-sm font-semibold mb-4">Ronda ${gameState.round}</p>`;
 
     if (impostorWon) {
       resultHTML += `
         <div class="mb-6">
           <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-4 bg-gradient-to-br from-rose-500 to-red-500 rounded-full flex items-center justify-center shadow-2xl shadow-rose-500/30">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 sm:w-12 sm:h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 sm:w-12 sm:h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-bold text-rose-400 mb-2">Ganó el Impostor</h2>
+          <h2 class="text-2xl sm:text-3xl font-bold text-rose-400 mb-2">Ganó el impostor</h2>
           <p class="text-white/60 text-sm sm:text-base">El impostor no fue descubierto</p>
         </div>
       `;
@@ -410,37 +420,36 @@ import Layout from '../layouts/Layout.astro';
       resultHTML += `
         <div class="mb-6">
           <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto mb-4 bg-gradient-to-br from-emerald-500 to-green-500 rounded-full flex items-center justify-center shadow-2xl shadow-emerald-500/30">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 sm:w-12 sm:h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 sm:w-12 sm:h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h2 class="text-2xl sm:text-3xl font-bold text-emerald-400 mb-2">Ganaron los Jugadores</h2>
+          <h2 class="text-2xl sm:text-3xl font-bold text-emerald-400 mb-2">Ganaron los jugadores</h2>
           <p class="text-white/60 text-sm sm:text-base">El impostor fue descubierto</p>
         </div>
       `;
     }
 
-    // Show ejected player and impostor in same box
-    if (ejectedPlayer) {
+    if (ejectedPlayer && impostor) {
       resultHTML += `
         <div class="card mb-4">
           <div class="grid grid-cols-2 gap-4">
-            <div class="text-center">
+            <div class="text-center min-w-0">
               <p class="text-white/60 text-xs sm:text-sm mb-2">Expulsado</p>
               <div class="w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-2 rounded-full ${ejectedPlayer.isImpostor ? 'bg-gradient-to-br from-rose-500 to-red-500' : 'bg-gradient-to-br from-teal-500 to-cyan-500'} flex items-center justify-center text-lg sm:text-xl font-bold">
-                ${ejectedPlayer.name.charAt(0).toUpperCase()}
+                ${initial(ejectedPlayer.name)}
               </div>
-              <p class="font-semibold text-sm sm:text-base">${ejectedPlayer.name}</p>
+              <p class="font-semibold text-sm sm:text-base truncate">${escapeHtml(ejectedPlayer.name)}</p>
               <p class="text-xs ${ejectedPlayer.isImpostor ? 'text-rose-400' : 'text-emerald-400'}">
                 ${ejectedPlayer.isImpostor ? 'Impostor' : 'Inocente'}
               </p>
             </div>
-            <div class="text-center">
+            <div class="text-center min-w-0">
               <p class="text-white/60 text-xs sm:text-sm mb-2">Impostor real</p>
               <div class="w-12 h-12 sm:w-14 sm:h-14 mx-auto mb-2 rounded-full bg-gradient-to-br from-rose-500 to-orange-500 flex items-center justify-center text-lg sm:text-xl font-bold">
-                ${impostor?.name.charAt(0).toUpperCase()}
+                ${initial(impostor.name)}
               </div>
-              <p class="font-semibold text-sm sm:text-base">${impostor?.name}</p>
+              <p class="font-semibold text-sm sm:text-base truncate">${escapeHtml(impostor.name)}</p>
               <p class="text-xs text-rose-400">Impostor</p>
             </div>
           </div>
@@ -448,70 +457,90 @@ import Layout from '../layouts/Layout.astro';
       `;
     }
 
-    // Show the word
     resultHTML += `
       <div class="card mb-4 text-left">
-        <div class="flex items-center justify-between">
-          <div>
+        <div class="flex items-center justify-between gap-4">
+          <div class="min-w-0">
             <p class="text-white/60 text-xs sm:text-sm">Categoría</p>
-            <p class="font-semibold text-teal-400 text-sm sm:text-base">${gameState.category}</p>
+            <p class="font-semibold text-teal-400 text-sm sm:text-base">${escapeHtml(gameState.category)}</p>
           </div>
-          <div class="text-right">
+          <div class="text-right min-w-0">
             <p class="text-white/60 text-xs sm:text-sm">Palabra</p>
-            <p class="font-semibold text-lg sm:text-xl">${gameState.word}</p>
+            <p class="font-semibold text-lg sm:text-xl">${escapeHtml(gameState.word)}</p>
           </div>
         </div>
       </div>
     `;
 
-    // Leaderboard
     const sortedScores = [...gameState.playerScores].sort((a, b) => b.wins - a.wins);
+    const topWins = sortedScores[0]?.wins ?? 0;
 
     resultHTML += `
       <div class="card text-left">
         <h3 class="font-semibold mb-3 text-sm sm:text-base flex items-center gap-2">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
           </svg>
           Puntuación
         </h3>
-        <div class="space-y-2">
-          ${sortedScores.map((score, index) => `
-            <div class="flex items-center justify-between p-2 sm:p-3 rounded-xl ${index === 0 && score.wins > 0 ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-white/5'}">
-              <div class="flex items-center gap-2 sm:gap-3">
-                <div class="w-6 h-6 sm:w-8 sm:h-8 rounded-full ${index === 0 && score.wins > 0 ? 'bg-gradient-to-br from-amber-500 to-orange-500' : 'bg-gradient-to-br from-teal-500 to-cyan-500'} flex items-center justify-center text-xs sm:text-sm font-semibold shrink-0">
+        <ol class="space-y-2">
+          ${sortedScores
+            .map((score, index) => {
+              const leader = topWins > 0 && score.wins === topWins;
+              return `
+            <li class="flex items-center justify-between p-2 sm:p-3 rounded-xl ${leader ? 'bg-amber-500/10 border border-amber-500/20' : 'bg-white/5'}">
+              <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+                <span class="w-6 h-6 sm:w-8 sm:h-8 rounded-full ${leader ? 'bg-gradient-to-br from-amber-500 to-orange-500' : 'bg-gradient-to-br from-teal-500 to-cyan-500'} flex items-center justify-center text-xs sm:text-sm font-semibold shrink-0">
                   ${index + 1}
-                </div>
-                <span class="font-medium text-xs sm:text-sm truncate">${score.name}</span>
+                </span>
+                <span class="font-medium text-xs sm:text-sm truncate">${escapeHtml(score.name)}</span>
               </div>
-              <div class="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm">
-                <span class="text-emerald-400 font-semibold">${score.wins} <span class="text-white/40 font-normal hidden sm:inline">victorias</span></span>
-                ${score.impostorWins > 0 ? `<span class="text-rose-400/60">(${score.impostorWins} imp)</span>` : ''}
+              <div class="flex items-center gap-2 sm:gap-4 text-xs sm:text-sm shrink-0">
+                <span class="text-emerald-400 font-semibold">${score.wins} <span class="text-white/40 font-normal hidden sm:inline">${score.wins === 1 ? 'victoria' : 'victorias'}</span></span>
+                ${score.impostorWins > 0 ? `<span class="text-rose-400/60">(${score.impostorWins} como impostor)</span>` : ''}
               </div>
-            </div>
-          `).join('')}
-        </div>
+            </li>
+          `;
+            })
+            .join('')}
+        </ol>
       </div>
     `;
 
     resultsContentEl.innerHTML = resultHTML;
   }
 
-  function handleNextRound() {
-    if (!gameState) return;
-    gameState = startNewRound(gameState);
-    showPhase('reveal');
-    renderRevealPhase();
+  // --- Confirmacion en dos toques para acciones que reinician la ronda ---
+
+  const confirmLabels = new Map<HTMLButtonElement, string>();
+
+  function resetConfirmButtons() {
+    for (const [btn, label] of confirmLabels) {
+      btn.textContent = label;
+      delete btn.dataset.armed;
+    }
   }
 
-  function init() {
-    gameState = loadGameState();
+  function onConfirmedClick(btn: HTMLButtonElement, action: () => void) {
+    confirmLabels.set(btn, btn.textContent?.trim() ?? '');
+    btn.addEventListener('click', () => {
+      if (btn.dataset.armed) {
+        resetConfirmButtons();
+        action();
+        return;
+      }
+      btn.dataset.armed = 'true';
+      btn.textContent = btn.dataset.confirm ?? '¿Seguro?';
+    });
+  }
 
+  // --- Router de fases ---
+
+  function renderPhase() {
     if (!gameState) {
-      showPhase('');
+      showPhase('none');
       return;
     }
-
     switch (gameState.phase) {
       case 'reveal':
         showPhase('reveal');
@@ -530,33 +559,36 @@ import Layout from '../layouts/Layout.astro';
         renderResultsPhase();
         break;
       default:
-        showPhase('');
+        showPhase('none');
     }
   }
 
-  revealShowBtn.addEventListener('click', showWord);
-  revealNextBtn.addEventListener('click', nextPlayer);
-  revealSkipBtn.addEventListener('click', () => {
+  function changeWord() {
     if (!gameState) return;
     gameState = skipRound(gameState);
-    showPhase('reveal');
-    renderRevealPhase();
-  });
-  startVotingBtn.addEventListener('click', () => {
-    gameState = startVoting();
-    if (gameState) {
-      showPhase('voting');
-      renderVotingPhase();
-    }
+    renderPhase();
+  }
+
+  $('reveal-show-btn').addEventListener('click', showWord);
+  $('reveal-next-btn').addEventListener('click', nextPlayer);
+  onConfirmedClick($('reveal-skip-btn'), changeWord);
+  onConfirmedClick($('skip-round-btn'), changeWord);
+  $('start-voting-btn').addEventListener('click', () => {
+    if (!gameState) return;
+    gameState = startVoting(gameState);
+    renderPhase();
   });
   confirmEjectBtn.addEventListener('click', confirmEjection);
-  skipRoundBtn.addEventListener('click', () => {
+  $('next-round-btn').addEventListener('click', () => {
     if (!gameState) return;
-    gameState = skipRound(gameState);
-    showPhase('reveal');
-    renderRevealPhase();
+    gameState = startNewRound(gameState);
+    renderPhase();
   });
-  nextRoundBtn.addEventListener('click', handleNextRound);
+  $('end-game-btn').addEventListener('click', () => {
+    clearGameState();
+    window.location.href = '/';
+  });
 
-  init();
+  gameState = loadGameState();
+  renderPhase();
 </script>
