@@ -117,6 +117,22 @@ import ThemeToggle from '../components/ThemeToggle.astro';
           <button id="end-game-btn" type="button" class="btn-link">Terminar juego</button>
         </div>
       </section>
+
+      <!-- Fin del juego: ganador y ranking final -->
+      <section id="final-phase" class="phase hidden flex-1 flex-col" aria-labelledby="final-title">
+        <div class="flex-1 px-5 pt-2">
+          <p id="final-kicker" class="text-lead text-muted">Fin del juego</p>
+          <h1 id="final-title" class="text-display mt-1 break-words"></h1>
+          <p id="final-detail" class="text-body text-muted mt-3"></p>
+
+          <h2 class="text-h3 mt-8">Ranking final</h2>
+          <ol id="final-scores" class="mt-3 flex flex-col gap-2"></ol>
+        </div>
+        <div class="action-bar">
+          <button id="play-again-btn" type="button" class="btn btn-primary w-full">Jugar otra vez</button>
+          <button id="go-home-btn" type="button" class="btn-link">Cambiar jugadores</button>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -145,8 +161,12 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     skipRound,
     didImpostorWin,
     clearGameState,
+    createGame,
+    endGame,
+    rankScores,
     getDiscussionOrder,
     type GameState,
+    type PlayerScore,
   } from '../lib/gameState';
   import { escapeHtml, initial } from '../lib/html';
   import { tone } from '../lib/tones';
@@ -160,6 +180,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     voting: $('voting-phase'),
     suspense: $('suspense-phase'),
     results: $('results-phase'),
+    final: $('final-phase'),
   };
   type PhaseName = keyof typeof phaseEls;
 
@@ -195,6 +216,10 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   const resultsWord = $('results-word');
   const resultsScores = $('results-scores');
 
+  const finalTitle = $('final-title');
+  const finalDetail = $('final-detail');
+  const finalScores = $('final-scores');
+
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -218,7 +243,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   }
 
   function updateRoundLabel() {
-    roundLabel.textContent = gameState ? `Ronda ${gameState.round}` : '';
+    roundLabel.textContent = gameState && gameState.phase !== 'final' ? `Ronda ${gameState.round}` : '';
   }
 
   // --- Revelacion ---
@@ -399,12 +424,16 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     resultsCategory.textContent = gameState.category;
     resultsWord.textContent = gameState.word;
 
-    const scores = [...gameState.playerScores].sort((a, b) => b.wins - a.wins);
-    resultsScores.innerHTML = scores
+    resultsScores.innerHTML = scoreRows(gameState.playerScores, false);
+  }
+
+  /** Filas de puntaje; los empatados comparten puesto. En el final se resaltan los ganadores. */
+  function scoreRows(scores: PlayerScore[], highlightWinners: boolean): string {
+    return rankScores(scores)
       .map(
-        (score, index) => `
-      <li class="player-row">
-        <span class="dot ${toneOf(score.id)}">${index + 1}</span>
+        (score) => `
+      <li class="player-row ${highlightWinners && score.rank === 1 ? 'is-first' : ''}">
+        <span class="dot ${toneOf(score.id)}">${score.rank}</span>
         <span class="min-w-0 flex-1">
           <span class="block truncate">${escapeHtml(score.name)}</span>
           ${score.impostorWins > 0 ? `<span class="text-caption text-muted block">${score.impostorWins} como impostor</span>` : ''}
@@ -413,6 +442,27 @@ import ThemeToggle from '../components/ThemeToggle.astro';
       </li>`,
       )
       .join('');
+  }
+
+  function listNames(names: string[]): string {
+    return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
+  }
+
+  function renderFinalPhase() {
+    if (!gameState) return;
+    const ranked = rankScores(gameState.playerScores);
+    const winners = ranked.filter((s) => s.rank === 1).map((s) => s.name);
+    const rounds = gameState.round;
+
+    if (winners.length === 1) {
+      finalTitle.textContent = `¡Ganó ${winners[0]}!`;
+    } else if (winners.length === ranked.length) {
+      finalTitle.textContent = 'Empate total';
+    } else {
+      finalTitle.textContent = `Empate entre ${listNames(winners)}`;
+    }
+    finalDetail.textContent = `Jugaron ${rounds} ${rounds === 1 ? 'ronda' : 'rondas'}.`;
+    finalScores.innerHTML = scoreRows(gameState.playerScores, true);
   }
 
   // --- Confirmacion en dos toques para acciones que reinician la ronda ---
@@ -464,6 +514,10 @@ import ThemeToggle from '../components/ThemeToggle.astro';
         showPhase('results');
         renderResultsPhase();
         break;
+      case 'final':
+        showPhase('final');
+        renderFinalPhase();
+        break;
       default:
         showPhase('none');
     }
@@ -491,6 +545,20 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     renderPhase();
   });
   $('end-game-btn').addEventListener('click', () => {
+    if (!gameState) return;
+    gameState = endGame(gameState);
+    renderPhase();
+  });
+  // Misma gente y categorías, puntajes en cero.
+  $('play-again-btn').addEventListener('click', () => {
+    if (!gameState) return;
+    gameState = createGame(
+      gameState.playerScores.map((s) => s.name),
+      gameState.selectedCategories,
+    );
+    renderPhase();
+  });
+  $('go-home-btn').addEventListener('click', () => {
     clearGameState();
     window.location.href = '/';
   });

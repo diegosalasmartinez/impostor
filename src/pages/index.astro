@@ -305,7 +305,10 @@ const categories = getCategoryNames();
   renderCategoriesSummary();
 
   const existingGame = loadGameState();
-  if (existingGame) {
+  if (existingGame?.phase === 'final') {
+    // Partida terminada: ya no hay nada que continuar.
+    clearGameState();
+  } else if (existingGame) {
     resumeInfo.textContent = `Ronda ${existingGame.round} · ${existingGame.playerScores.length} jugadores`;
     resumeBanner.classList.remove('hidden');
   }

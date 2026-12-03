@@ -34,6 +34,7 @@ src/
 3. **Discussion Phase**: Players give one-word clues related to the secret word
 4. **Voting Phase**: Group discusses and votes who to expel
 5. **Result**: Reveal if expelled player was the impostor
+6. **Final** ("Terminar juego"): winner or tie plus final ranking; "Jugar otra vez" restarts with the same players at zero
 
 ## Development Commands
 

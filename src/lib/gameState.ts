@@ -14,7 +14,7 @@ export interface PlayerScore {
   impostorWins: number;
 }
 
-export type GamePhase = 'reveal' | 'discussion' | 'voting' | 'results';
+export type GamePhase = 'reveal' | 'discussion' | 'voting' | 'results' | 'final';
 
 export interface GameState {
   /** Jugadores en el orden en que ven su palabra (aleatorio cada ronda). */
@@ -237,6 +237,30 @@ export function ejectPlayer(state: GameState, playerId: string): GameState {
 
   saveGameState(state);
   return state;
+}
+
+/** Cierra la partida y deja el ranking final a la vista. */
+export function endGame(state: GameState): GameState {
+  state.phase = 'final';
+  saveGameState(state);
+  return state;
+}
+
+export interface RankedScore extends PlayerScore {
+  /** Puesto compartido en empates: 1, 1, 3... */
+  rank: number;
+}
+
+/** Puntajes de mayor a menor; los empatados comparten puesto. */
+export function rankScores(scores: PlayerScore[]): RankedScore[] {
+  const sorted = [...scores].sort((a, b) => b.wins - a.wins);
+  const ranked: RankedScore[] = [];
+  sorted.forEach((score, index) => {
+    const previous = ranked[index - 1];
+    const rank = previous && previous.wins === score.wins ? previous.rank : index + 1;
+    ranked.push({ ...score, rank });
+  });
+  return ranked;
 }
 
 export function didImpostorWin(state: GameState): boolean {
