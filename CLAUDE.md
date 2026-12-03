@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-**Impostor** is a Spanish-language social deduction party game for 3-10 players. Players receive a secret word (category + word), except the impostor who only sees the category. Through rounds of giving word clues, the group tries to identify the impostor while the impostor tries to blend in.
+**Impostor** is a Spanish-language social deduction party game for 3 or more players (no upper limit). Players receive a secret word (category + word), except the impostor who only sees the category. Through rounds of giving word clues, the group tries to identify the impostor while the impostor tries to blend in.
 
 ## Tech Stack
 
@@ -29,10 +29,10 @@ src/
 
 ## Game Phases
 
-1. **Setup**: Add player names (3-10)
+1. **Setup**: Add player names (3+) and pick impostors (1 by default, max players - 2)
 2. **Word Phase**: Pass device, each player sees their word (impostor sees only category)
 3. **Discussion Phase**: Players give one-word clues related to the secret word
-4. **Voting Phase**: Group discusses and votes who to expel
+4. **Voting Phase**: Group discusses and votes who to expel. With several impostors they keep expelling one at a time until all impostors are out (players win) or an innocent is expelled (impostors win)
 5. **Result**: Reveal if expelled player was the impostor
 6. **Final** ("Terminar juego"): winner or tie plus final ranking; "Jugar otra vez" restarts with the same players at zero
 

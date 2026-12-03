@@ -254,8 +254,13 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .btn-icon:active {
+  .btn-icon:active:not(:disabled) {
     background-color: var(--color-panel-2);
+  }
+  .btn-icon:disabled {
+    color: var(--color-muted);
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   /* ---- Superficies ---- */

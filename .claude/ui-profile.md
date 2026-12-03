@@ -5,7 +5,7 @@ design correction from the owner is added to the decision log with its
 reason. It overrides the generic ui-kit rules where they differ.
 
 ## Product and audience
-- What it is: a Spanish word party game (social deduction) for 3 to 10 players, played in person.
+- What it is: a Spanish word party game (social deduction) for 3 or more players (no upper limit), played in person.
 - Who uses it, where, on what device: friends at a get-together, mostly at night, passing one phone around. They just want to play for a while.
 - The one primary action (every screen is judged by it): start a game in seconds. Inside the game: the one next step of the current phase.
 - What it is *best at* (copy leads with this, never with counts): starts in seconds, no sign-up, works offline, one phone is enough.
@@ -63,4 +63,6 @@ phone-width column on desktop is fine for them.
 | 2026-12-03 | Dark theme by default with dark/light/system selector | Played at night in dim rooms | whole site |
 | 2026-12-03 | Palette A (navy, saffron, paper card) over B (felt green) | Owner's choice (Claude recommended it: navy reads calmer at night) | whole site |
 | 2026-12-03 | Bricolage Grotesque replaces Space Grotesk | More board-game character, outside the Google top 10 | whole site |
+| 2026-12-03 | "Terminar juego" opens a final screen with winner and ranking | It used to drop players on the home with nothing; the owner expected the ranking | game final phase |
+| 2026-12-03 | No player limit; impostors 1 by default, up to players - 2, chosen with a stepper on the home | Owner: let groups pick, but always at least 2 non-impostors | home, game logic |
 | 2026-12-03 | Screen structure: one action per screen at the bottom, card metaphor for the secret, rules in a sheet, no header/footer chrome in game | Approved structure proposal; primary action is starting fast | home and every game phase |

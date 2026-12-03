@@ -42,7 +42,7 @@ const categories = getCategoryNames();
         <div class="panel p-4">
           <div class="flex items-baseline justify-between gap-3">
             <h2 class="text-h3">Jugadores</h2>
-            <span id="players-count" class="text-small text-muted">0 de 10</span>
+            <span id="players-count" class="text-small text-muted">0 jugadores</span>
           </div>
 
           <ul id="players-list" class="mt-3 flex flex-wrap gap-2 empty:hidden" aria-label="Jugadores agregados"></ul>
@@ -65,6 +65,23 @@ const categories = getCategoryNames();
             <button id="add-player" type="submit" class="btn btn-secondary">Agregar</button>
           </form>
           <p id="error-message" class="text-small text-danger mt-2 hidden" role="alert"></p>
+        </div>
+
+        <!-- Impostores: 1 por defecto, hasta jugadores - 2 -->
+        <div class="panel flex min-h-14 items-center justify-between gap-3 py-2 pl-4 pr-2">
+          <div class="min-w-0">
+            <span id="impostors-label" class="text-body font-semibold block">Impostores</span>
+            <span id="impostors-hint" class="text-small text-muted block"></span>
+          </div>
+          <div class="flex shrink-0 items-center gap-1" role="group" aria-labelledby="impostors-label">
+            <button id="impostors-minus" type="button" class="btn-icon" aria-label="Un impostor menos">
+              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+            </button>
+            <output id="impostors-value" class="text-h3 w-8 text-center tabular-nums" aria-live="polite">1</output>
+            <button id="impostors-plus" type="button" class="btn-icon" aria-label="Un impostor más">
+              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+          </div>
         </div>
 
         <!-- Categorias -->
@@ -117,10 +134,11 @@ const categories = getCategoryNames();
         <h2 id="how-to-title" class="text-h2">Cómo se juega</h2>
         <ol class="text-body mt-4 flex list-decimal flex-col gap-2 pl-5 marker:font-bold">
           <li>Pásense el celular. Cada uno ve su carta sin que nadie más mire.</li>
-          <li>Todos tienen la misma palabra menos el impostor, que solo sabe la categoría.</li>
+          <li>Todos tienen la misma palabra menos el impostor, que solo sabe la categoría. Pueden jugar con más de un impostor.</li>
           <li>Por turnos, cada uno dice una palabra relacionada con la palabra secreta.</li>
           <li>Conversen y voten a quién expulsar.</li>
-          <li>Si expulsan al impostor, ganan los jugadores. Si no, gana el impostor.</li>
+          <li>Si expulsan al impostor, ganan los jugadores. Si expulsan a un inocente, gana el impostor.</li>
+          <li>Con varios impostores, sigan expulsando de a uno hasta atraparlos a todos. Un solo error y ganan ellos.</li>
         </ol>
       </div>
       <div class="border-t-[1.5px] border-line p-4">
@@ -131,12 +149,17 @@ const categories = getCategoryNames();
 </Layout>
 
 <script>
-  import { createGame, clearGameState, loadGameState, loadSetup } from '../lib/gameState';
+  import {
+    createGame,
+    clearGameState,
+    loadGameState,
+    loadSetup,
+    clampImpostors,
+    maxImpostors,
+    MIN_PLAYERS,
+  } from '../lib/gameState';
   import { escapeHtml } from '../lib/html';
   import { tone } from '../lib/tones';
-
-  const MAX_PLAYERS = 10;
-  const MIN_PLAYERS = 3;
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -157,7 +180,14 @@ const categories = getCategoryNames();
   const resumeInfo = $('resume-info');
   const discardGameBtn = $<HTMLButtonElement>('discard-game');
 
+  const impostorsValue = $('impostors-value');
+  const impostorsHint = $('impostors-hint');
+  const impostorsMinus = $<HTMLButtonElement>('impostors-minus');
+  const impostorsPlus = $<HTMLButtonElement>('impostors-plus');
+
   let players: string[] = [];
+  /** Lo que eligieron; se recorta solo al mostrar, para no perderlo si quitan y vuelven a agregar a alguien. */
+  let wantedImpostors = 1;
   let errorTimer: number | undefined;
 
   function showError(message: string) {
@@ -182,22 +212,44 @@ const categories = getCategoryNames();
       )
       .join('');
 
-    playersCount.textContent = `${players.length} de ${MAX_PLAYERS}`;
+    playersCount.textContent = `${players.length} ${players.length === 1 ? 'jugador' : 'jugadores'}`;
     const missing = MIN_PLAYERS - players.length;
     playersHint.textContent =
       missing >= MIN_PLAYERS ? `Agrega al menos ${MIN_PLAYERS} jugadores.` : missing === 1 ? 'Falta 1 jugador.' : `Faltan ${missing} jugadores.`;
     playersHint.classList.toggle('hidden', missing <= 0);
     startGameBtn.disabled = players.length < MIN_PLAYERS;
+    renderImpostors();
   }
+
+  // --- Impostores ---
+
+  function currentImpostors(): number {
+    return clampImpostors(wantedImpostors, players.length);
+  }
+
+  function renderImpostors() {
+    const value = currentImpostors();
+    const max = maxImpostors(players.length);
+    impostorsValue.textContent = String(value);
+    impostorsMinus.disabled = value <= 1;
+    impostorsPlus.disabled = value >= max;
+    impostorsHint.textContent =
+      players.length < 4 ? 'Con 4 jugadores o más pueden ser varios.' : `Hasta ${max} con ${players.length} jugadores.`;
+  }
+
+  impostorsMinus.addEventListener('click', () => {
+    wantedImpostors = currentImpostors() - 1;
+    renderImpostors();
+  });
+  impostorsPlus.addEventListener('click', () => {
+    wantedImpostors = currentImpostors() + 1;
+    renderImpostors();
+  });
 
   function addPlayer() {
     const name = playerNameInput.value.trim();
     if (!name) {
       showError('Escribe un nombre.');
-      return;
-    }
-    if (players.length >= MAX_PLAYERS) {
-      showError(`Pueden jugar hasta ${MAX_PLAYERS}.`);
       return;
     }
     if (players.some((p) => p.toLowerCase() === name.toLowerCase())) {
@@ -287,7 +339,7 @@ const categories = getCategoryNames();
       return;
     }
     clearGameState();
-    createGame(players, selectedCategories);
+    createGame(players, selectedCategories, currentImpostors());
     window.location.href = '/game';
   });
 
@@ -295,7 +347,8 @@ const categories = getCategoryNames();
 
   const savedSetup = loadSetup();
   if (savedSetup) {
-    players = savedSetup.players.slice(0, MAX_PLAYERS);
+    players = [...savedSetup.players];
+    wantedImpostors = savedSetup.impostors ?? 1;
     const known = Array.from(categoryCheckboxes).some((cb) => savedSetup.categories.includes(cb.value));
     if (known) {
       categoryCheckboxes.forEach((cb) => (cb.checked = savedSetup.categories.includes(cb.value)));

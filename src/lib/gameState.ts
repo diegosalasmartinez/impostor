@@ -22,10 +22,13 @@ export interface GameState {
   playerScores: PlayerScore[];
   category: string;
   word: string;
-  impostorId: string;
+  /** Cuántos impostores hay por ronda (1 a jugadores - 2). */
+  impostorCount: number;
+  impostorIds: string[];
   currentPlayerIndex: number;
   phase: GamePhase;
-  ejectedPlayerId: string | null;
+  /** Expulsados en esta ronda, en orden. Se sigue votando hasta atrapar a todos los impostores o expulsar a un inocente. */
+  ejectedIds: string[];
   round: number;
   selectedCategories: string[];
   /** Quien da la primera pista en la discusion. */
@@ -39,10 +42,22 @@ export interface GameState {
 export interface SavedSetup {
   players: string[];
   categories: string[];
+  impostors?: number;
 }
+
+export const MIN_PLAYERS = 3;
 
 const GAME_STATE_KEY = 'impostor_game_state';
 const SETUP_KEY = 'impostor_setup';
+
+/** Siempre al menos 1 impostor y al menos 2 jugadores que no lo son. */
+export function maxImpostors(playerCount: number): number {
+  return Math.max(1, playerCount - 2);
+}
+
+export function clampImpostors(count: number, playerCount: number): number {
+  return Math.min(Math.max(1, Math.floor(count) || 1), maxImpostors(playerCount));
+}
 
 function readJson<T>(key: string): T | null {
   try {
@@ -85,16 +100,17 @@ function pickWord(selectedCategories: string[], usedWords: string[]) {
   return { category: category.category, word: getRandomWord(category) };
 }
 
-/** Arma una ronda nueva: palabra, impostor, orden de revelacion y quien empieza. */
-function dealRound(scores: PlayerScore[], selectedCategories: string[], usedWords: string[]) {
+/** Arma una ronda nueva: palabra, impostores, orden de revelacion y quien empieza. */
+function dealRound(scores: PlayerScore[], selectedCategories: string[], usedWords: string[], impostorCount: number) {
   const { category, word } = pickWord(selectedCategories, usedWords);
-  const impostorId = randomItem(scores).id;
+  const count = clampImpostors(impostorCount, scores.length);
+  const impostorIds = shuffleArray(scores.map((s) => s.id)).slice(0, count);
 
   const players: Player[] = shuffleArray(
     scores.map((score) => ({
       id: score.id,
       name: score.name,
-      isImpostor: score.id === impostorId,
+      isImpostor: impostorIds.includes(score.id),
       hasSeenWord: false,
     })),
   );
@@ -104,39 +120,41 @@ function dealRound(scores: PlayerScore[], selectedCategories: string[], usedWord
     category,
     word,
     usedWords: [...usedWords, word],
-    impostorId,
+    impostorIds,
     starterId: randomItem(players).id,
     currentPlayerIndex: 0,
     phase: 'reveal' as const,
-    ejectedPlayerId: null,
+    ejectedIds: [],
   };
 }
 
-export function createGame(playerNames: string[], selectedCategories: string[] = []): GameState {
+export function createGame(playerNames: string[], selectedCategories: string[] = [], impostorCount = 1): GameState {
   const playerScores: PlayerScore[] = playerNames.map((name) => ({
     id: crypto.randomUUID(),
     name,
     wins: 0,
     impostorWins: 0,
   }));
+  const count = clampImpostors(impostorCount, playerNames.length);
 
   const gameState: GameState = {
-    ...dealRound(playerScores, selectedCategories, []),
+    ...dealRound(playerScores, selectedCategories, [], count),
     playerScores,
+    impostorCount: count,
     round: 1,
     selectedCategories,
     wordChanged: false,
   };
 
   saveGameState(gameState);
-  saveSetup({ players: playerNames, categories: selectedCategories });
+  saveSetup({ players: playerNames, categories: selectedCategories, impostors: count });
   return gameState;
 }
 
 export function startNewRound(state: GameState): GameState {
   const newState: GameState = {
     ...state,
-    ...dealRound(state.playerScores, state.selectedCategories, state.usedWords),
+    ...dealRound(state.playerScores, state.selectedCategories, state.usedWords, state.impostorCount),
     round: state.round + 1,
     wordChanged: false,
   };
@@ -144,11 +162,11 @@ export function startNewRound(state: GameState): GameState {
   return newState;
 }
 
-/** Cambia la palabra (y el impostor) sin sumar ronda. Todos deben volver a mirar. */
+/** Cambia la palabra (y los impostores) sin sumar ronda. Todos deben volver a mirar. */
 export function skipRound(state: GameState): GameState {
   const newState: GameState = {
     ...state,
-    ...dealRound(state.playerScores, state.selectedCategories, state.usedWords),
+    ...dealRound(state.playerScores, state.selectedCategories, state.usedWords, state.impostorCount),
     wordChanged: true,
   };
   saveGameState(newState);
@@ -159,8 +177,10 @@ export function saveGameState(state: GameState): void {
   writeJson(GAME_STATE_KEY, state);
 }
 
+type LegacyState = GameState & { impostorId?: string; ejectedPlayerId?: string | null };
+
 export function loadGameState(): GameState | null {
-  const state = readJson<GameState>(GAME_STATE_KEY);
+  const state = readJson<LegacyState>(GAME_STATE_KEY);
   if (!state || !Array.isArray(state.players) || !Array.isArray(state.playerScores)) {
     return null;
   }
@@ -173,6 +193,11 @@ export function loadGameState(): GameState | null {
   state.starterId ??= state.players[0]?.id;
   state.wordChanged ??= false;
   state.usedWords ??= state.word ? [state.word] : [];
+  state.impostorIds ??= state.impostorId ? [state.impostorId] : state.players.filter((p) => p.isImpostor).map((p) => p.id);
+  state.impostorCount ??= Math.max(1, state.impostorIds.length);
+  state.ejectedIds ??= state.ejectedPlayerId ? [state.ejectedPlayerId] : [];
+  delete state.impostorId;
+  delete state.ejectedPlayerId;
 
   return state;
 }
@@ -219,18 +244,33 @@ export function startVoting(state: GameState): GameState {
   return state;
 }
 
+/** Impostores que siguen en juego esta ronda. */
+export function remainingImpostors(state: GameState): string[] {
+  return state.impostorIds.filter((id) => !state.ejectedIds.includes(id));
+}
+
+/**
+ * Expulsa a un jugador. Si era inocente, ganan los impostores. Si era impostor y
+ * quedan otros, se sigue votando (la fase queda en 'voting'). Si era el último, ganan los jugadores.
+ */
 export function ejectPlayer(state: GameState, playerId: string): GameState {
-  state.ejectedPlayerId = playerId;
+  if (state.ejectedIds.includes(playerId)) return state;
+  state.ejectedIds.push(playerId);
+
+  const caughtImpostor = state.impostorIds.includes(playerId);
+  if (caughtImpostor && remainingImpostors(state).length > 0) {
+    saveGameState(state);
+    return state;
+  }
+
   state.phase = 'results';
-
-  const impostorWon = playerId !== state.impostorId;
-
+  const impostorsWon = !caughtImpostor;
   for (const score of state.playerScores) {
-    const isImpostor = score.id === state.impostorId;
-    if (isImpostor && impostorWon) {
+    const isImpostor = state.impostorIds.includes(score.id);
+    if (isImpostor && impostorsWon) {
       score.wins++;
       score.impostorWins++;
-    } else if (!isImpostor && !impostorWon) {
+    } else if (!isImpostor && !impostorsWon) {
       score.wins++;
     }
   }
@@ -263,8 +303,10 @@ export function rankScores(scores: PlayerScore[]): RankedScore[] {
   return ranked;
 }
 
+/** Al cerrar la ronda: ganaron los impostores si el último expulsado era inocente. */
 export function didImpostorWin(state: GameState): boolean {
-  return state.ejectedPlayerId !== state.impostorId;
+  const last = state.ejectedIds[state.ejectedIds.length - 1];
+  return !last || !state.impostorIds.includes(last);
 }
 
 /** Jugadores en el orden de la discusion, empezando por quien abre. */

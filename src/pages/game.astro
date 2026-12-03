@@ -70,6 +70,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
           <p class="text-body text-muted mt-3">
             Cada uno dice una palabra relacionada con la palabra secreta, en este orden. Categoría: <strong id="discussion-category" class="text-ink"></strong>.
           </p>
+          <p id="discussion-impostors" class="text-body font-semibold mt-2 hidden"></p>
           <ol id="discussion-players" class="mt-5 flex flex-col gap-2" aria-label="Orden de pistas"></ol>
         </div>
         <div class="action-bar">
@@ -80,8 +81,12 @@ import ThemeToggle from '../components/ThemeToggle.astro';
       <!-- Votacion (el grupo decide y alguien marca) -->
       <section id="voting-phase" class="phase hidden flex-1 flex-col" aria-labelledby="voting-title">
         <div class="flex-1 px-5 pt-2">
+          <div id="voting-caught" class="panel mb-4 hidden p-4" role="status">
+            <p id="voting-caught-title" class="text-body font-semibold text-success"></p>
+            <p id="voting-caught-detail" class="text-small text-muted mt-1"></p>
+          </div>
           <h1 id="voting-title" class="text-display">¿A quién expulsan?</h1>
-          <p class="text-lead text-muted mt-3">Conversen, pónganse de acuerdo y toquen su nombre.</p>
+          <p id="voting-lead" class="text-lead text-muted mt-3">Conversen, pónganse de acuerdo y toquen su nombre.</p>
           <div id="voting-options" class="mt-5 flex flex-col gap-2" role="group" aria-label="Jugadores"></div>
         </div>
         <div class="action-bar">
@@ -92,7 +97,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
 
       <!-- Suspenso -->
       <section id="suspense-phase" class="phase hidden flex-1 flex-col items-center justify-center px-5 pb-24 text-center" aria-live="polite">
-        <p class="text-lead text-muted">¿Era el impostor?</p>
+        <p id="suspense-kicker" class="text-lead text-muted">¿Era el impostor?</p>
         <p id="suspense-name" class="text-display mt-2 break-words"></p>
         <p id="suspense-count" class="text-count text-primary-ink mt-10 tabular-nums"></p>
       </section>
@@ -162,6 +167,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     didImpostorWin,
     clearGameState,
     createGame,
+    remainingImpostors,
     endGame,
     rankScores,
     getDiscussionOrder,
@@ -202,10 +208,16 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   const discussionStarter = $('discussion-starter');
   const discussionCategory = $('discussion-category');
   const discussionPlayers = $('discussion-players');
+  const discussionImpostors = $('discussion-impostors');
 
+  const votingCaught = $('voting-caught');
+  const votingCaughtTitle = $('voting-caught-title');
+  const votingCaughtDetail = $('voting-caught-detail');
+  const votingLead = $('voting-lead');
   const votingOptions = $('voting-options');
   const confirmEjectBtn = $<HTMLButtonElement>('confirm-eject-btn');
 
+  const suspenseKicker = $('suspense-kicker');
   const suspenseName = $('suspense-name');
   const suspenseCount = $('suspense-count');
 
@@ -295,14 +307,19 @@ import ThemeToggle from '../components/ThemeToggle.astro';
 
     cardCategory.textContent = gameState.category;
     // Misma estructura y colores para ambos: solo cambia el texto.
+    const many = gameState.impostorCount > 1;
     if (currentPlayer.isImpostor) {
       cardLabel.textContent = 'No tienes palabra';
-      cardWord.textContent = 'Eres el impostor';
-      cardHint.textContent = 'Escucha las pistas de los demás y trata de pasar desapercibido.';
+      cardWord.textContent = many ? 'Eres impostor' : 'Eres el impostor';
+      cardHint.textContent = many
+        ? `Hay ${gameState.impostorCount} impostores. Escucha las pistas y trata de pasar desapercibido.`
+        : 'Escucha las pistas de los demás y trata de pasar desapercibido.';
     } else {
       cardLabel.textContent = 'Tu palabra';
       cardWord.textContent = gameState.word;
-      cardHint.textContent = 'Da pistas que muestren que la conoces, sin regalársela al impostor.';
+      cardHint.textContent = many
+        ? `Da pistas que muestren que la conoces, sin regalársela a los ${gameState.impostorCount} impostores.`
+        : 'Da pistas que muestren que la conoces, sin regalársela al impostor.';
     }
     fitSecret();
 
@@ -341,6 +358,8 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     const order = getDiscussionOrder(gameState);
     discussionStarter.textContent = order[0]?.name ?? '';
     discussionCategory.textContent = gameState.category;
+    discussionImpostors.textContent = `Hay ${gameState.impostorCount} impostores.`;
+    discussionImpostors.classList.toggle('hidden', gameState.impostorCount === 1);
 
     discussionPlayers.innerHTML = order
       .map(
@@ -362,7 +381,22 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     confirmEjectBtn.disabled = true;
     confirmEjectBtn.textContent = 'Elige a alguien';
 
+    // Con varios impostores se sigue votando mientras atrapen impostores.
+    const caught = gameState.players.filter((p) => gameState!.ejectedIds.includes(p.id));
+    const left = remainingImpostors(gameState).length;
+    votingCaught.classList.toggle('hidden', caught.length === 0);
+    if (caught.length > 0) {
+      const last = caught.find((p) => p.id === gameState!.ejectedIds[gameState!.ejectedIds.length - 1]);
+      votingCaughtTitle.textContent = `¡${last?.name} era impostor!`;
+      votingCaughtDetail.textContent = left === 1 ? 'Falta 1 impostor. Sigan votando.' : `Faltan ${left} impostores. Sigan votando.`;
+    }
+    votingLead.textContent =
+      gameState.impostorCount > 1 && caught.length === 0
+        ? `Hay ${gameState.impostorCount} impostores. Expulsen de a uno: si sacan a un inocente, ganan los impostores.`
+        : 'Conversen, pónganse de acuerdo y toquen su nombre.';
+
     votingOptions.innerHTML = gameState.players
+      .filter((player) => !gameState!.ejectedIds.includes(player.id))
       .map(
         (player) => `
       <button type="button" aria-pressed="false" class="player-row voting-option" data-player-id="${escapeHtml(player.id)}">
@@ -403,24 +437,39 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     confirmEjectBtn.disabled = true;
 
     gameState = ejectPlayer(gameState, selectedEject);
-    const ejected = gameState.players.find((p) => p.id === gameState!.ejectedPlayerId);
+    const ejected = gameState.players.find((p) => p.id === selectedEject);
+    suspenseKicker.textContent = gameState.impostorCount > 1 ? '¿Era impostor?' : '¿Era el impostor?';
     await playSuspense(ejected?.name ?? '');
     renderPhase();
   }
 
   function renderResultsPhase() {
     if (!gameState) return;
-    const impostorWon = didImpostorWin(gameState);
-    const impostor = gameState.players.find((p) => p.isImpostor);
-    const ejected = gameState.players.find((p) => p.id === gameState!.ejectedPlayerId);
+    const state = gameState;
+    const impostorWon = didImpostorWin(state);
+    const many = state.impostorCount > 1;
+    const impostors = state.players.filter((p) => state.impostorIds.includes(p.id));
+    const impostorNames = listNames(impostors.map((p) => p.name));
+    const lastId = state.ejectedIds[state.ejectedIds.length - 1];
+    const ejected = state.players.find((p) => p.id === lastId);
+    const caught = impostors.filter((p) => state.ejectedIds.includes(p.id));
 
-    resultsVerdict.textContent = impostorWon ? 'Ganó el impostor' : 'Ganaron los jugadores';
+    if (impostorWon) {
+      resultsVerdict.textContent = many ? 'Ganaron los impostores' : 'Ganó el impostor';
+      resultsTitle.textContent = many ? `${impostorNames} se salieron con la suya` : `${impostorNames} se salió con la suya`;
+      const caughtNote = caught.length > 0 ? ` Antes habían atrapado a ${listNames(caught.map((p) => p.name))}.` : '';
+      resultsDetail.textContent = ejected
+        ? `Expulsaron a ${ejected.name}, que era inocente.${caughtNote}`
+        : '';
+    } else {
+      resultsVerdict.textContent = 'Ganaron los jugadores';
+      resultsTitle.textContent = `¡Atraparon a ${impostorNames}!`;
+      resultsDetail.textContent = many
+        ? 'Eran los impostores y los descubrieron a todos.'
+        : `${impostorNames} era el impostor y lo descubrieron.`;
+    }
     resultsVerdict.classList.toggle('text-danger', impostorWon);
     resultsVerdict.classList.toggle('text-success', !impostorWon);
-    resultsTitle.textContent = impostorWon ? `${impostor?.name} se salió con la suya` : `¡Atraparon a ${impostor?.name}!`;
-    resultsDetail.textContent = impostorWon
-      ? `Expulsaron a ${ejected?.name}, que era inocente.`
-      : `${impostor?.name} era el impostor y lo descubrieron.`;
     resultsCategory.textContent = gameState.category;
     resultsWord.textContent = gameState.word;
 
@@ -555,6 +604,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     gameState = createGame(
       gameState.playerScores.map((s) => s.name),
       gameState.selectedCategories,
+      gameState.impostorCount,
     );
     renderPhase();
   });
