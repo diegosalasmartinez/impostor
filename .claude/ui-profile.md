@@ -61,6 +61,6 @@ phone-width column on desktop is fine for them.
 |---|---|---|---|
 | 2026-12-03 | Impostor and player reveal screens look identical | Nobody can spot the impostor by glancing at the colors | pass-the-phone reveal |
 | 2026-12-03 | Dark theme by default with dark/light/system selector | Played at night in dim rooms | whole site |
-| 2026-12-03 | Palette A (navy, saffron, paper card) over B (felt green) | Owner's choice; green felt read as casino | whole site |
+| 2026-12-03 | Palette A (navy, saffron, paper card) over B (felt green) | Owner's choice (Claude recommended it: navy reads calmer at night) | whole site |
 | 2026-12-03 | Bricolage Grotesque replaces Space Grotesk | More board-game character, outside the Google top 10 | whole site |
 | 2026-12-03 | Screen structure: one action per screen at the bottom, card metaphor for the secret, rules in a sheet, no header/footer chrome in game | Approved structure proposal; primary action is starting fast | home and every game phase |
