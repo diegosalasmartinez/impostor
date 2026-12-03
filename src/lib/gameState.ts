@@ -1,4 +1,18 @@
-import { getRandomCategory, getRandomWord } from '../data/words';
+import {
+  MIN_PLAYERS,
+  awardRound,
+  clampImpostors,
+  maxImpostors,
+  pickImpostors,
+  pickWord,
+  randomItem,
+  rankScores,
+  shuffleArray,
+  type RankedScore,
+  type Score,
+} from './deck';
+
+export { MIN_PLAYERS, clampImpostors, maxImpostors, rankScores, type RankedScore };
 
 export interface Player {
   id: string;
@@ -7,12 +21,7 @@ export interface Player {
   hasSeenWord: boolean;
 }
 
-export interface PlayerScore {
-  id: string;
-  name: string;
-  wins: number;
-  impostorWins: number;
-}
+export type PlayerScore = Score;
 
 export type GamePhase = 'reveal' | 'discussion' | 'voting' | 'results' | 'final';
 
@@ -45,19 +54,8 @@ export interface SavedSetup {
   impostors?: number;
 }
 
-export const MIN_PLAYERS = 3;
-
 const GAME_STATE_KEY = 'impostor_game_state';
 const SETUP_KEY = 'impostor_setup';
-
-/** Siempre al menos 1 impostor y al menos 2 jugadores que no lo son. */
-export function maxImpostors(playerCount: number): number {
-  return Math.max(1, playerCount - 2);
-}
-
-export function clampImpostors(count: number, playerCount: number): number {
-  return Math.min(Math.max(1, Math.floor(count) || 1), maxImpostors(playerCount));
-}
 
 function readJson<T>(key: string): T | null {
   try {
@@ -76,35 +74,10 @@ function writeJson(key: string, value: unknown): void {
   }
 }
 
-function shuffleArray<T>(array: T[]): T[] {
-  const shuffled = [...array];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-}
-
-function randomItem<T>(array: T[]): T {
-  return array[Math.floor(Math.random() * array.length)];
-}
-
-/** Elige una palabra que no se haya jugado en esta partida (si quedan). */
-function pickWord(selectedCategories: string[], usedWords: string[]) {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const category = getRandomCategory(selectedCategories);
-    const fresh = category.words.filter((w) => !usedWords.includes(w));
-    if (fresh.length > 0) return { category: category.category, word: randomItem(fresh) };
-  }
-  const category = getRandomCategory(selectedCategories);
-  return { category: category.category, word: getRandomWord(category) };
-}
-
 /** Arma una ronda nueva: palabra, impostores, orden de revelacion y quien empieza. */
 function dealRound(scores: PlayerScore[], selectedCategories: string[], usedWords: string[], impostorCount: number) {
   const { category, word } = pickWord(selectedCategories, usedWords);
-  const count = clampImpostors(impostorCount, scores.length);
-  const impostorIds = shuffleArray(scores.map((s) => s.id)).slice(0, count);
+  const impostorIds = pickImpostors(scores.map((s) => s.id), impostorCount);
 
   const players: Player[] = shuffleArray(
     scores.map((score) => ({
@@ -264,16 +237,7 @@ export function ejectPlayer(state: GameState, playerId: string): GameState {
   }
 
   state.phase = 'results';
-  const impostorsWon = !caughtImpostor;
-  for (const score of state.playerScores) {
-    const isImpostor = state.impostorIds.includes(score.id);
-    if (isImpostor && impostorsWon) {
-      score.wins++;
-      score.impostorWins++;
-    } else if (!isImpostor && !impostorsWon) {
-      score.wins++;
-    }
-  }
+  awardRound(state.playerScores, state.impostorIds, !caughtImpostor);
 
   saveGameState(state);
   return state;
@@ -284,23 +248,6 @@ export function endGame(state: GameState): GameState {
   state.phase = 'final';
   saveGameState(state);
   return state;
-}
-
-export interface RankedScore extends PlayerScore {
-  /** Puesto compartido en empates: 1, 1, 3... */
-  rank: number;
-}
-
-/** Puntajes de mayor a menor; los empatados comparten puesto. */
-export function rankScores(scores: PlayerScore[]): RankedScore[] {
-  const sorted = [...scores].sort((a, b) => b.wins - a.wins);
-  const ranked: RankedScore[] = [];
-  sorted.forEach((score, index) => {
-    const previous = ranked[index - 1];
-    const rank = previous && previous.wins === score.wins ? previous.rank : index + 1;
-    ranked.push({ ...score, rank });
-  });
-  return ranked;
 }
 
 /** Al cerrar la ronda: ganaron los impostores si el último expulsado era inocente. */

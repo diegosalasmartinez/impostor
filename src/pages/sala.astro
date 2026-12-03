@@ -1,0 +1,889 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import { getCategoryNames } from '../data/words';
+
+const categories = getCategoryNames();
+---
+
+<Layout title="Impostor online: sala" description="Entra a la sala con tu nombre y juega desde tu celular.">
+  <div class="mx-auto flex min-h-svh w-full max-w-lg flex-col">
+    <header class="flex min-h-[4.25rem] items-center justify-between gap-3 px-5 pt-3">
+      <span id="room-label" class="text-small font-semibold text-muted"></span>
+      <div class="flex items-center gap-2">
+        <ThemeToggle />
+        <button id="leave-btn" type="button" class="btn-icon" data-confirm="¿Salir?">Salir</button>
+      </div>
+    </header>
+
+    <p id="connection" class="mx-5 mb-2 hidden rounded-pill bg-panel-2 px-4 py-2 text-center text-small font-semibold" role="status"></p>
+    <p id="toast" class="mx-5 mb-2 hidden rounded-pill bg-panel-2 px-4 py-2 text-center text-small font-semibold text-danger" role="alert"></p>
+
+    <main class="flex flex-1 flex-col">
+      <!-- Conectando -->
+      <section id="phase-loading" class="phase flex flex-1 flex-col items-center justify-center px-5 pb-24 text-center">
+        <p class="text-lead text-muted">Entrando a la sala…</p>
+      </section>
+
+      <!-- La sala no existe -->
+      <section id="phase-gone" class="phase hidden flex-1 flex-col" aria-labelledby="gone-title">
+        <div class="flex-1 px-5 pt-4">
+          <h1 id="gone-title" class="text-display">Esta sala ya no está</h1>
+          <p id="gone-detail" class="text-lead text-muted mt-3">Puede que el código esté mal o que la sala se haya cerrado.</p>
+        </div>
+        <div class="action-bar">
+          <a href="/online/" class="btn btn-primary w-full">Crear o buscar otra sala</a>
+        </div>
+      </section>
+
+      <!-- Poner nombre -->
+      <section id="phase-join" class="phase hidden flex-1 flex-col" aria-labelledby="join-title">
+        <form id="join-form" class="flex flex-1 flex-col" autocomplete="off">
+          <div class="flex-1 px-5 pt-2">
+            <p class="text-lead text-muted">Entrando a la sala</p>
+            <h1 id="join-title" class="text-display tracking-[0.12em]"></h1>
+            <label for="join-name" class="text-h3 mt-8 block">Tu nombre</label>
+            <input
+              id="join-name"
+              class="input mt-3"
+              placeholder="Nombre"
+              maxlength="20"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="words"
+              spellcheck="false"
+              enterkeyhint="go"
+            />
+          </div>
+          <div class="action-bar">
+            <button type="submit" class="btn btn-primary w-full">Entrar</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Sala de espera -->
+      <section id="phase-lobby" class="phase hidden flex-1 flex-col" aria-labelledby="lobby-title">
+        <div class="flex-1 px-5 pt-2">
+          <h1 id="lobby-title" class="sr-only">Sala de espera</h1>
+          <div class="panel flex items-center gap-4 p-4">
+            <div id="qr" class="w-28 shrink-0 overflow-hidden rounded-control bg-paper sm:w-32" aria-hidden="true"></div>
+            <div class="min-w-0">
+              <p class="text-small text-muted">Código de la sala</p>
+              <p id="lobby-code" class="text-h1 tracking-[0.12em]"></p>
+              <button id="share-btn" type="button" class="btn-link -ml-3">Compartir link</button>
+            </div>
+          </div>
+
+          <div class="mt-6 flex items-baseline justify-between gap-3">
+            <h2 class="text-h3">Jugadores</h2>
+            <span id="lobby-count" class="text-small text-muted"></span>
+          </div>
+          <ul id="lobby-players" class="mt-3 flex flex-col gap-2"></ul>
+
+          <!-- Ajustes: solo quien arma la partida los cambia -->
+          <div id="host-settings" class="mt-4 flex hidden flex-col gap-4">
+            <div class="panel flex min-h-14 items-center justify-between gap-3 py-2 pl-4 pr-2">
+              <div class="min-w-0">
+                <span id="impostors-label" class="text-body font-semibold block">Impostores</span>
+                <span id="impostors-hint" class="text-small text-muted block"></span>
+              </div>
+              <div class="flex shrink-0 items-center gap-1" role="group" aria-labelledby="impostors-label">
+                <button id="impostors-minus" type="button" class="btn-icon" aria-label="Un impostor menos">
+                  <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+                </button>
+                <output id="impostors-value" class="text-h3 w-8 text-center tabular-nums" aria-live="polite">1</output>
+                <button id="impostors-plus" type="button" class="btn-icon" aria-label="Un impostor más">
+                  <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="panel flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left" data-open="categories-sheet">
+              <span class="text-body font-semibold">Categorías</span>
+              <span class="text-small text-muted flex items-center gap-1">
+                <span id="categories-summary">Todas</span>
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+              </span>
+            </button>
+          </div>
+          <p id="guest-settings" class="text-small text-muted mt-4 hidden"></p>
+        </div>
+        <div class="action-bar">
+          <button id="start-btn" type="button" class="btn btn-primary w-full hidden">Empezar partida</button>
+          <p id="lobby-wait" class="text-body text-muted flex min-h-14 items-center justify-center text-center"></p>
+        </div>
+      </section>
+
+      <!-- Entró con la ronda empezada -->
+      <section id="phase-waiting" class="phase hidden flex-1 flex-col" aria-labelledby="waiting-title">
+        <div class="flex-1 px-5 pt-2">
+          <h1 id="waiting-title" class="text-display">Entras en la próxima ronda</h1>
+          <p class="text-lead text-muted mt-3">Esta ronda ya empezó. Mira cómo juegan y te toca en la siguiente.</p>
+        </div>
+      </section>
+
+      <!-- Revelacion: cada uno ve su carta en su celular -->
+      <section id="phase-reveal" class="phase hidden flex-1 flex-col" aria-labelledby="reveal-name">
+        <div class="flex flex-1 flex-col px-5 pt-2">
+          <p class="text-lead text-muted">Solo para</p>
+          <h1 id="reveal-name" class="text-display break-words"></h1>
+          <div class="grid flex-1 place-items-center py-6">
+            <div id="play-card" class="play-card" data-flipped="false">
+              <div class="play-card-inner">
+                <div class="play-card-face card-back" aria-hidden="true">
+                  <span class="card-back-mark">?</span>
+                </div>
+                <div id="card-front" class="play-card-face card-front" aria-hidden="true">
+                  <span id="card-category" class="card-corner"></span>
+                  <div>
+                    <p id="card-label" class="card-corner mb-1"></p>
+                    <p id="card-word" class="text-secret"></p>
+                  </div>
+                  <p id="card-hint" class="card-hint"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="action-bar">
+          <button id="reveal-btn" type="button" class="btn btn-primary w-full">Ver mi carta</button>
+          <p id="reveal-status" class="text-small text-muted flex min-h-11 items-center justify-center text-center"></p>
+        </div>
+      </section>
+
+      <!-- Discusion -->
+      <section id="phase-discussion" class="phase hidden flex-1 flex-col" aria-labelledby="discussion-starter">
+        <div class="flex-1 px-5 pt-2">
+          <p class="text-lead text-muted">Empieza</p>
+          <h1 id="discussion-starter" class="text-display break-words"></h1>
+          <p class="text-body text-muted mt-3">
+            Cada uno dice en voz alta una palabra relacionada con la palabra secreta, en este orden. Categoría: <strong id="discussion-category" class="text-ink"></strong>.
+          </p>
+          <p id="discussion-impostors" class="text-body font-semibold mt-2 hidden"></p>
+          <ol id="discussion-players" class="mt-5 flex flex-col gap-2" aria-label="Orden de pistas"></ol>
+        </div>
+        <div class="action-bar">
+          <button id="to-voting-btn" type="button" class="btn btn-primary w-full hidden">Pasar a votar</button>
+          <p id="discussion-wait" class="text-body text-muted flex min-h-14 items-center justify-center text-center"></p>
+          <button type="button" class="btn-link" data-open="card-sheet">Ver mi carta</button>
+        </div>
+      </section>
+
+      <!-- Votacion secreta en cada celular -->
+      <section id="phase-voting" class="phase hidden flex-1 flex-col" aria-labelledby="voting-title">
+        <div class="flex-1 px-5 pt-2">
+          <div id="ballot-notice" class="panel mb-4 hidden p-4" role="status">
+            <p id="ballot-notice-title" class="text-body font-semibold"></p>
+            <p id="ballot-notice-detail" class="text-small text-muted mt-1"></p>
+          </div>
+          <h1 id="voting-title" class="text-display">¿A quién expulsan?</h1>
+          <p id="voting-lead" class="text-lead text-muted mt-3"></p>
+          <div id="voting-options" class="mt-5 flex flex-col gap-2" role="group" aria-label="Jugadores"></div>
+        </div>
+        <div class="action-bar">
+          <button id="vote-btn" type="button" class="btn btn-primary w-full" disabled>Elige a alguien</button>
+          <p id="voting-status" class="text-small text-muted flex min-h-11 items-center justify-center text-center"></p>
+          <button type="button" class="btn-link" data-open="card-sheet">Ver mi carta</button>
+        </div>
+      </section>
+
+      <!-- Suspenso (solo en el celular, al cerrar una votacion) -->
+      <section id="phase-suspense" class="phase hidden flex-1 flex-col items-center justify-center px-5 pb-24 text-center" aria-live="polite">
+        <p id="suspense-kicker" class="text-lead text-muted">¿Era el impostor?</p>
+        <p id="suspense-name" class="text-display mt-2 break-words"></p>
+        <p id="suspense-count" class="text-count text-primary-ink mt-10 tabular-nums"></p>
+      </section>
+
+      <!-- Resultado de la ronda -->
+      <section id="phase-results" class="phase hidden flex-1 flex-col" aria-labelledby="results-title">
+        <div class="flex-1 px-5 pt-2">
+          <p id="results-verdict" class="text-lead font-bold"></p>
+          <h1 id="results-title" class="text-display mt-1 break-words"></h1>
+          <p id="results-detail" class="text-body text-muted mt-3"></p>
+          <div class="mini-card mt-5">
+            <span id="results-category" class="card-corner"></span>
+            <span id="results-word" class="text-h3 text-right"></span>
+          </div>
+          <h2 class="text-h3 mt-8">Votos</h2>
+          <ul id="results-votes" class="mt-3 flex flex-col gap-2"></ul>
+          <h2 class="text-h3 mt-8">Puntaje</h2>
+          <ol id="results-scores" class="mt-3 flex flex-col gap-2"></ol>
+        </div>
+        <div class="action-bar">
+          <button id="next-round-btn" type="button" class="btn btn-primary w-full hidden">Otra ronda</button>
+          <button id="end-game-btn" type="button" class="btn-link hidden">Terminar juego</button>
+          <p id="results-wait" class="text-body text-muted flex min-h-14 items-center justify-center text-center"></p>
+        </div>
+      </section>
+
+      <!-- Fin del juego -->
+      <section id="phase-final" class="phase hidden flex-1 flex-col" aria-labelledby="final-title">
+        <div class="flex-1 px-5 pt-2">
+          <p class="text-lead text-muted">Fin del juego</p>
+          <h1 id="final-title" class="text-display mt-1 break-words"></h1>
+          <p id="final-detail" class="text-body text-muted mt-3"></p>
+          <h2 class="text-h3 mt-8">Ranking final</h2>
+          <ol id="final-scores" class="mt-3 flex flex-col gap-2"></ol>
+        </div>
+        <div class="action-bar">
+          <button id="play-again-btn" type="button" class="btn btn-primary w-full hidden">Jugar otra vez</button>
+          <p id="final-wait" class="text-body text-muted flex min-h-14 items-center justify-center text-center"></p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mi carta, para revisarla durante las pistas y la votacion -->
+  <dialog id="card-sheet" class="sheet" aria-labelledby="sheet-card-label">
+    <div class="p-5">
+      <div class="flex aspect-[5/3] flex-col justify-between rounded-card bg-paper p-5 text-paper-ink">
+        <span id="sheet-card-category" class="card-corner"></span>
+        <div>
+          <p id="sheet-card-label" class="card-corner mb-1"></p>
+          <p id="sheet-card-word" class="text-h1 break-words"></p>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary mt-4 w-full" data-close>Tapar</button>
+    </div>
+  </dialog>
+
+  <!-- Categorias (quien arma la partida) -->
+  <dialog id="categories-sheet" class="sheet" aria-labelledby="categories-title">
+    <div class="flex max-h-[inherit] flex-col">
+      <div class="flex items-center justify-between gap-3 border-b-[1.5px] border-line p-4">
+        <h2 id="categories-title" class="text-h3">Categorías</h2>
+        <div class="flex gap-1">
+          <button id="select-all" type="button" class="btn-link">Todas</button>
+          <button id="select-none" type="button" class="btn-link">Ninguna</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 gap-1 overflow-y-auto p-2 sm:grid-cols-2">
+        {categories.map((category) => (
+          <label class="flex min-h-12 cursor-pointer items-center gap-3 rounded-control px-3 active:bg-panel-2">
+            <input type="checkbox" class="category-checkbox size-5 shrink-0 accent-primary" value={category} checked />
+            <span class="text-body">{category}</span>
+          </label>
+        ))}
+      </div>
+      <div class="border-t-[1.5px] border-line p-4">
+        <p id="categories-error" class="text-small text-danger mb-2 hidden" role="alert">Elige al menos una categoría.</p>
+        <button type="button" class="btn btn-primary w-full" data-close>Listo</button>
+      </div>
+    </div>
+  </dialog>
+</Layout>
+
+<script>
+  import { renderSVG } from 'uqr';
+  import { RoomClient, savedName, savedToken, type ConnectionStatus } from '../lib/online/client';
+  import { isRoomCode, normalizeCode, type PlayerView, type RoomView } from '../lib/online/protocol';
+  import { MIN_PLAYERS, clampImpostors, listNames, maxImpostors, rankScores } from '../lib/deck';
+  import { escapeHtml, initial } from '../lib/html';
+  import { tone } from '../lib/tones';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const pathCode = location.pathname.match(/\/sala\/([A-Za-z]+)/)?.[1] ?? new URLSearchParams(location.search).get('c') ?? '';
+  const code = normalizeCode(pathCode);
+  const roomUrl = `${location.origin}/sala/${code}`;
+
+  const phases = ['loading', 'gone', 'join', 'lobby', 'waiting', 'reveal', 'discussion', 'voting', 'suspense', 'results', 'final'] as const;
+  type Screen = (typeof phases)[number];
+
+  function show(screen: Screen) {
+    for (const name of phases) {
+      const el = $(`phase-${name}`);
+      el.classList.toggle('hidden', name !== screen);
+      el.classList.toggle('flex', name === screen);
+    }
+    if (screen !== current) window.scrollTo({ top: 0 });
+    current = screen;
+  }
+
+  let current: Screen = 'loading';
+  let view: RoomView | null = null;
+  let selectedVote: string | null = null;
+  let currentBallot = '';
+  let cardShown = false;
+  let suspenseBusy = false;
+  /** Expulsados ya vistos en este celular, para mostrar el suspenso una sola vez. */
+  let seenEjected: { round: number; count: number } | null = null;
+
+  // --- Utilidades de la vista ---
+
+  const me = () => view?.players.find((p) => p.id === view!.you);
+  const isHost = () => !!view && view.hostId === view.you;
+  const playerName = (id: string) => view?.players.find((p) => p.id === id)?.name ?? '';
+  const hostName = () => playerName(view?.hostId ?? '');
+  const toneOf = (id: string) => tone(Math.max(0, view?.players.findIndex((p) => p.id === id) ?? 0));
+
+  function dotRow(player: PlayerView, label: string, extra = '', classes = '', trailing = '') {
+    return `
+      <li class="player-row ${classes}">
+        <span class="dot ${toneOf(player.id)}">${label}</span>
+        <span class="min-w-0 flex-1">
+          <span class="block truncate">${escapeHtml(player.name)}${player.id === view?.you ? ' <span class="text-muted font-normal">(tú)</span>' : ''}</span>
+          ${extra}
+        </span>
+        ${trailing}
+      </li>`;
+  }
+
+  // --- Conexion ---
+
+  const connectionEl = $('connection');
+  const toastEl = $('toast');
+  let toastTimer: number | undefined;
+
+  function toast(message: string) {
+    toastEl.textContent = message;
+    toastEl.classList.remove('hidden');
+    window.clearTimeout(toastTimer);
+    toastTimer = window.setTimeout(() => toastEl.classList.add('hidden'), 4000);
+  }
+
+  function onStatus(status: ConnectionStatus) {
+    const text = status === 'reconnecting' ? 'Sin conexión. Reconectando…' : '';
+    connectionEl.textContent = text;
+    connectionEl.classList.toggle('hidden', !text || current === 'loading');
+  }
+
+  const client = new RoomClient(code, {
+    onView(next) {
+      view = next;
+      render();
+    },
+    onError(message, fatal) {
+      if (fatal) {
+        $('gone-detail').textContent = message;
+        show('gone');
+        return;
+      }
+      toast(message);
+    },
+    onStatus,
+    onNeedName() {
+      let autojoin: string | null = null;
+      try {
+        autojoin = sessionStorage.getItem('impostor_autojoin');
+        sessionStorage.removeItem('impostor_autojoin');
+      } catch {
+        // modo privado
+      }
+      const name = savedName();
+      if (autojoin === code && name) {
+        client.join(name);
+        return;
+      }
+      joinName.value = name;
+      show('join');
+      joinName.focus();
+    },
+  });
+
+  // --- Entrar ---
+
+  const joinName = $<HTMLInputElement>('join-name');
+  $('join-title').textContent = code;
+  $('join-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = joinName.value.replace(/\s+/g, ' ').trim();
+    if (!name) {
+      toast('Escribe tu nombre.');
+      return;
+    }
+    client.join(name);
+  });
+
+  // --- Sala de espera ---
+
+  const qrEl = $('qr');
+  qrEl.innerHTML = renderSVG(roomUrl, { border: 2, whiteColor: '#fbf3e2', blackColor: '#1b1f33' });
+  qrEl.querySelector('svg')?.setAttribute('class', 'block h-auto w-full');
+  $('lobby-code').textContent = code;
+
+  $('share-btn').addEventListener('click', async () => {
+    const data = { title: 'Impostor', text: `Entra a mi sala de Impostor: ${code}`, url: roomUrl };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+        return;
+      }
+      await navigator.clipboard.writeText(roomUrl);
+      toast('Link copiado.');
+    } catch {
+      // cancelado
+    }
+  });
+
+  const impostorsValue = $('impostors-value');
+  const impostorsMinus = $<HTMLButtonElement>('impostors-minus');
+  const impostorsPlus = $<HTMLButtonElement>('impostors-plus');
+  const categoriesSheet = $<HTMLDialogElement>('categories-sheet');
+  const categoryCheckboxes = document.querySelectorAll<HTMLInputElement>('.category-checkbox');
+
+  function sendSettings(impostorCount: number) {
+    const categories = Array.from(categoryCheckboxes)
+      .filter((cb) => cb.checked)
+      .map((cb) => cb.value);
+    client.send({ type: 'settings', categories, impostorCount });
+  }
+
+  impostorsMinus.addEventListener('click', () => sendSettings((view?.settings.impostorCount ?? 1) - 1));
+  impostorsPlus.addEventListener('click', () => sendSettings((view?.settings.impostorCount ?? 1) + 1));
+
+  function categoriesText(count: number) {
+    return count === categoryCheckboxes.length ? 'Todas' : `${count} de ${categoryCheckboxes.length}`;
+  }
+
+  function renderLobby(v: RoomView) {
+    const host = isHost();
+    $('lobby-count').textContent = `${v.players.length} ${v.players.length === 1 ? 'jugador' : 'jugadores'}`;
+    $('lobby-players').innerHTML = v.players
+      .map((p) => {
+        const tags = [p.id === v.hostId ? 'Arma la partida' : '', p.connected ? '' : 'Sin conexión'].filter(Boolean).join(' · ');
+        const remove =
+          host && p.id !== v.you
+            ? `<button type="button" class="chip-remove -mr-2 text-muted" data-remove="${escapeHtml(p.id)}" aria-label="Quitar a ${escapeHtml(p.name)}">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+              </button>`
+            : '';
+        return `
+          <li class="player-row ${p.connected ? '' : 'opacity-60'}">
+            <span class="dot ${toneOf(p.id)}">${initial(p.name)}</span>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate">${escapeHtml(p.name)}${p.id === v.you ? ' <span class="text-muted font-normal">(tú)</span>' : ''}</span>
+              ${tags ? `<span class="text-caption text-muted block">${tags}</span>` : ''}
+            </span>
+            ${remove}
+          </li>`;
+      })
+      .join('');
+
+    const count = v.settings.impostorCount;
+    const max = maxImpostors(v.players.length);
+    $('host-settings').classList.toggle('hidden', !host);
+    impostorsValue.textContent = String(clampImpostors(count, v.players.length));
+    impostorsMinus.disabled = count <= 1;
+    impostorsPlus.disabled = count >= max;
+    $('impostors-hint').textContent =
+      v.players.length < 4 ? 'Con 4 jugadores o más pueden ser varios.' : `Hasta ${max} con ${v.players.length} jugadores.`;
+    if (!categoriesSheet.open) {
+      categoryCheckboxes.forEach((cb) => (cb.checked = v.settings.categories.includes(cb.value)));
+    }
+    $('categories-summary').textContent = categoriesText(v.settings.categories.length);
+
+    const guest = $('guest-settings');
+    guest.classList.toggle('hidden', host);
+    guest.textContent = `${count} ${count === 1 ? 'impostor' : 'impostores'} · Categorías: ${categoriesText(v.settings.categories.length).toLowerCase()}`;
+
+    const startBtn = $<HTMLButtonElement>('start-btn');
+    const missing = MIN_PLAYERS - v.players.length;
+    startBtn.classList.toggle('hidden', !host);
+    startBtn.disabled = missing > 0;
+    startBtn.textContent = missing > 0 ? (missing === 1 ? 'Falta 1 jugador' : `Faltan ${missing} jugadores`) : 'Empezar partida';
+    const lobbyWait = $('lobby-wait');
+    lobbyWait.classList.toggle('hidden', host);
+    lobbyWait.textContent = `Esperando que ${hostName()} empiece la partida.`;
+  }
+
+  $('lobby-players').addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]');
+    if (btn) client.send({ type: 'remove', playerId: btn.dataset.remove! });
+  });
+  $('start-btn').addEventListener('click', () => client.send({ type: 'start' }));
+
+  // Categorias: se mandan al cerrar la hoja.
+  $('select-all').addEventListener('click', () => categoryCheckboxes.forEach((cb) => (cb.checked = true)));
+  $('select-none').addEventListener('click', () => categoryCheckboxes.forEach((cb) => (cb.checked = false)));
+  const selectedCount = () => Array.from(categoryCheckboxes).filter((cb) => cb.checked).length;
+  categoriesSheet.addEventListener('cancel', (event) => {
+    if (selectedCount() === 0) event.preventDefault();
+  });
+  categoriesSheet.addEventListener('close', () => sendSettings(view?.settings.impostorCount ?? 1));
+
+  // --- Carta ---
+
+  const playCard = $('play-card');
+  const cardFront = $('card-front');
+  const cardWord = $('card-word');
+  const revealBtn = $<HTMLButtonElement>('reveal-btn');
+
+  function fillCard(v: RoomView) {
+    const card = v.card;
+    if (!card) return;
+    const many = card.impostorCount > 1;
+    const impostor = card.word === null;
+    const word = impostor ? (many ? 'Eres impostor' : 'Eres el impostor') : card.word!;
+    const label = impostor ? 'No tienes palabra' : 'Tu palabra';
+    $('card-category').textContent = card.category;
+    $('card-label').textContent = label;
+    cardWord.textContent = word;
+    $('card-hint').textContent = impostor
+      ? many
+        ? `Hay ${card.impostorCount} impostores. Escucha las pistas y trata de pasar desapercibido.`
+        : 'Escucha las pistas de los demás y trata de pasar desapercibido.'
+      : many
+        ? `Da pistas que muestren que la conoces, sin regalársela a los ${card.impostorCount} impostores.`
+        : 'Da pistas que muestren que la conoces, sin regalársela al impostor.';
+    $('sheet-card-category').textContent = card.category;
+    $('sheet-card-label').textContent = label;
+    $('sheet-card-word').textContent = word;
+  }
+
+  function setCardShown(shown: boolean) {
+    cardShown = shown;
+    playCard.dataset.flipped = String(shown);
+    cardFront.setAttribute('aria-hidden', String(!shown));
+    if (shown) fitSecret();
+  }
+
+  function fitSecret() {
+    cardWord.style.fontSize = '';
+    let size = parseFloat(getComputedStyle(cardWord).fontSize);
+    while (cardWord.scrollWidth > cardWord.clientWidth && size > 22) {
+      size -= 2;
+      cardWord.style.fontSize = `${size}px`;
+    }
+  }
+
+  function renderReveal(v: RoomView) {
+    $('reveal-name').textContent = me()?.name ?? '';
+    const ready = !!me()?.ready;
+    const pending = v.players.filter((p) => !p.waiting && p.connected && !p.ready).map((p) => p.name);
+    if (!ready) {
+      revealBtn.textContent = cardShown ? 'Listo, ya la vi' : 'Ver mi carta';
+      revealBtn.disabled = false;
+      $('reveal-status').textContent = 'Que nadie más mire tu pantalla';
+    } else {
+      revealBtn.textContent = pending.length === 1 ? 'Falta 1 jugador' : `Faltan ${pending.length} jugadores`;
+      revealBtn.disabled = true;
+      $('reveal-status').textContent = pending.length ? `Esperando a ${listNames(pending)}` : '';
+    }
+  }
+
+  revealBtn.addEventListener('click', () => {
+    if (!cardShown) {
+      setCardShown(true);
+      if (view) renderReveal(view);
+      return;
+    }
+    setCardShown(false);
+    client.send({ type: 'ready' });
+  });
+  // Tocar la carta la da vuelta (también después de estar listo, para revisarla).
+  playCard.addEventListener('click', () => {
+    setCardShown(!cardShown);
+    if (view) renderReveal(view);
+  });
+
+  // --- Discusion ---
+
+  function renderDiscussion(v: RoomView) {
+    const order = v.order.map((id) => v.players.find((p) => p.id === id)).filter((p): p is PlayerView => !!p);
+    $('discussion-starter').textContent = order[0]?.name ?? '';
+    $('discussion-category').textContent = v.category ?? '';
+    const count = v.card?.impostorCount ?? v.settings.impostorCount;
+    $('discussion-impostors').textContent = `Hay ${count} impostores.`;
+    $('discussion-impostors').classList.toggle('hidden', count <= 1);
+    $('discussion-players').innerHTML = order.map((p, i) => dotRow(p, String(i + 1), '', i === 0 ? 'is-first' : '')).join('');
+    $('to-voting-btn').classList.toggle('hidden', !isHost());
+    $('discussion-wait').classList.toggle('hidden', isHost());
+    $('discussion-wait').textContent = `Cuando terminen las pistas, ${hostName()} pasa a la votación.`;
+  }
+
+  $('to-voting-btn').addEventListener('click', () => client.send({ type: 'toVoting' }));
+
+  // --- Votacion ---
+
+  const votingOptions = $('voting-options');
+  const voteBtn = $<HTMLButtonElement>('vote-btn');
+
+  function renderVoting(v: RoomView) {
+    const voting = v.voting!;
+    const mine = me();
+    const canVote = !!mine && !mine.waiting && !mine.ejected;
+    const voters = v.players.filter((p) => !p.waiting && !p.ejected && p.connected);
+    const votedCount = voters.filter((p) => p.voted).length;
+
+    // Aviso de la votacion anterior: empate o impostor atrapado.
+    const notice = $('ballot-notice');
+    const ballot = v.lastBallot;
+    const noticeTitle = $('ballot-notice-title');
+    if (ballot && voting.tieBreak) {
+      notice.classList.remove('hidden');
+      noticeTitle.textContent = `Empate entre ${listNames(ballot.tiedIds.map(playerName))}`;
+      noticeTitle.className = 'text-body font-semibold';
+      $('ballot-notice-detail').textContent = 'Voten de nuevo, solo entre ellos. Si vuelve a haber empate, decide la suerte.';
+    } else if (ballot?.ejectedId) {
+      const left = (v.card?.impostorCount ?? 0) - v.ejectedIds.length;
+      notice.classList.remove('hidden');
+      noticeTitle.textContent = `¡${playerName(ballot.ejectedId)} era impostor!`;
+      noticeTitle.className = 'text-body font-semibold text-success';
+      $('ballot-notice-detail').textContent = left === 1 ? 'Falta 1 impostor. Sigan votando.' : `Faltan ${left} impostores. Sigan votando.`;
+    } else {
+      notice.classList.add('hidden');
+    }
+
+    // Cada votación nueva (desempate, o seguir tras atrapar a uno) empieza sin selección.
+    const ballotKey = `${v.round}:${v.ejectedIds.length}:${voting.tieBreak}`;
+    if (ballotKey !== currentBallot) {
+      currentBallot = ballotKey;
+      selectedVote = voting.myVote;
+    }
+    if (!voting.candidates.includes(selectedVote ?? '') || selectedVote === v.you) selectedVote = voting.myVote;
+    const options = voting.candidates.filter((id) => id !== v.you);
+    votingOptions.innerHTML = canVote
+      ? options
+          .map((id) => {
+            const name = playerName(id);
+            return `
+              <button type="button" aria-pressed="${id === selectedVote}" class="player-row voting-option" data-player-id="${escapeHtml(id)}">
+                <span class="dot ${toneOf(id)}">${initial(name)}</span>
+                <span class="min-w-0 flex-1 truncate">${escapeHtml(name)}</span>
+                ${id === voting.myVote ? '<span class="text-small font-semibold">Tu voto</span>' : ''}
+              </button>`;
+          })
+          .join('')
+      : '';
+
+    const lead = $('voting-lead');
+    if (!canVote) {
+      lead.textContent = mine?.ejected ? 'Te atraparon. Mira cómo votan los demás.' : 'Entras en la próxima ronda. Mira cómo votan.';
+    } else if (voting.tieBreak) {
+      lead.textContent = 'Desempate: vota en secreto. Se revela cuando todos voten.';
+    } else {
+      lead.textContent = 'Conversen y vota en secreto. Se revela cuando todos voten.';
+    }
+
+    voteBtn.classList.toggle('hidden', !canVote);
+    if (!selectedVote) {
+      voteBtn.disabled = true;
+      voteBtn.textContent = 'Elige a alguien';
+    } else if (selectedVote === voting.myVote) {
+      voteBtn.disabled = true;
+      voteBtn.textContent = `Votaste por ${playerName(selectedVote)}`;
+    } else {
+      voteBtn.disabled = false;
+      voteBtn.textContent = voting.myVote ? `Cambiar a ${playerName(selectedVote)}` : `Votar por ${playerName(selectedVote)}`;
+    }
+    const missing = voters.length - votedCount;
+    $('voting-status').textContent = missing === 1 ? `Falta 1 voto de ${voters.length}` : `Faltan ${missing} votos de ${voters.length}`;
+  }
+
+  votingOptions.addEventListener('click', (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('.voting-option');
+    if (!btn || !view) return;
+    selectedVote = btn.dataset.playerId ?? null;
+    renderVoting(view);
+  });
+  voteBtn.addEventListener('click', () => {
+    if (selectedVote) client.send({ type: 'vote', target: selectedVote });
+  });
+
+  // --- Suspenso ---
+
+  async function playSuspense(name: string, many: boolean) {
+    suspenseBusy = true;
+    show('suspense');
+    $('suspense-kicker').textContent = many ? '¿Era impostor?' : '¿Era el impostor?';
+    $('suspense-name').textContent = name;
+    const steps = reducedMotion.matches ? ['…'] : ['3', '2', '1'];
+    for (const step of steps) {
+      $('suspense-count').textContent = step;
+      await wait(800);
+    }
+    suspenseBusy = false;
+    render();
+  }
+
+  // --- Resultado ---
+
+  function scoreRows(v: RoomView, highlightWinners: boolean) {
+    return rankScores(v.players.filter((p) => !p.waiting || p.wins > 0))
+      .map((p) => {
+        const extra = p.impostorWins > 0 ? `<span class="text-caption text-muted block">${p.impostorWins} como impostor</span>` : '';
+        const points = `<span class="text-h3 tabular-nums" aria-label="${p.wins} ${p.wins === 1 ? 'punto' : 'puntos'}">${p.wins}</span>`;
+        return dotRow(p, String(p.rank), extra, highlightWinners && p.rank === 1 ? 'is-first' : '', points);
+      })
+      .join('');
+  }
+
+  function renderResults(v: RoomView) {
+    const results = v.results!;
+    const impostors = results.impostorIds.map(playerName);
+    const many = impostors.length > 1;
+    const names = listNames(impostors);
+    const lastId = v.lastBallot?.ejectedId ?? '';
+    const caught = results.impostorIds.filter((id) => v.ejectedIds.includes(id) && id !== lastId).map(playerName);
+
+    const verdict = $('results-verdict');
+    verdict.classList.toggle('text-danger', results.impostorsWon);
+    verdict.classList.toggle('text-success', !results.impostorsWon);
+    if (results.impostorsWon) {
+      verdict.textContent = many ? 'Ganaron los impostores' : 'Ganó el impostor';
+      $('results-title').textContent = many ? `${names} se salieron con la suya` : `${names} se salió con la suya`;
+      const luck = v.lastBallot?.byLuck ? ' Lo decidió la suerte tras dos empates.' : '';
+      const caughtNote = caught.length ? ` Antes habían atrapado a ${listNames(caught)}.` : '';
+      $('results-detail').textContent = `Expulsaron a ${playerName(lastId)}, que era inocente.${luck}${caughtNote}`;
+    } else {
+      verdict.textContent = 'Ganaron los jugadores';
+      $('results-title').textContent = `¡Atraparon a ${names}!`;
+      $('results-detail').textContent = many ? 'Eran los impostores y los descubrieron a todos.' : `${names} era el impostor y lo descubrieron.`;
+    }
+    $('results-category').textContent = results.category;
+    $('results-word').textContent = results.word;
+
+    // Votos de la ultima votacion: a quien y quienes.
+    const byTarget = new Map<string, string[]>();
+    for (const [voter, target] of Object.entries(v.lastBallot?.votes ?? {})) {
+      byTarget.set(target, [...(byTarget.get(target) ?? []), playerName(voter)]);
+    }
+    $('results-votes').innerHTML = [...byTarget.entries()]
+      .sort((a, b) => b[1].length - a[1].length)
+      .map(([target, voters]) => {
+        const player = v.players.find((p) => p.id === target);
+        if (!player) return '';
+        const extra = `<span class="text-caption text-muted block">${escapeHtml(listNames(voters))}</span>`;
+        return dotRow(player, String(voters.length), extra);
+      })
+      .join('');
+
+    $('results-scores').innerHTML = scoreRows(v, false);
+    const host = isHost();
+    $('next-round-btn').classList.toggle('hidden', !host);
+    $('end-game-btn').classList.toggle('hidden', !host);
+    $('results-wait').classList.toggle('hidden', host);
+    $('results-wait').textContent = `${hostName()} decide si juegan otra ronda.`;
+  }
+
+  $('next-round-btn').addEventListener('click', () => client.send({ type: 'nextRound' }));
+  $('end-game-btn').addEventListener('click', () => client.send({ type: 'endGame' }));
+
+  function renderFinal(v: RoomView) {
+    const ranked = rankScores(v.players);
+    const winners = ranked.filter((p) => p.rank === 1).map((p) => p.name);
+    $('final-title').textContent =
+      winners.length === 1 ? `¡Ganó ${winners[0]}!` : winners.length === ranked.length ? 'Empate total' : `Empate entre ${listNames(winners)}`;
+    $('final-detail').textContent = `Jugaron ${v.round} ${v.round === 1 ? 'ronda' : 'rondas'}.`;
+    $('final-scores').innerHTML = scoreRows(v, true);
+    const host = isHost();
+    $('play-again-btn').classList.toggle('hidden', !host);
+    $('final-wait').classList.toggle('hidden', host);
+    $('final-wait').textContent = `${hostName()} puede empezar otra partida.`;
+  }
+
+  $('play-again-btn').addEventListener('click', () => client.send({ type: 'playAgain' }));
+
+  // --- Router ---
+
+  let lastPhase = '';
+  function render() {
+    const v = view;
+    if (!v || suspenseBusy) return;
+    $('room-label').textContent = v.round > 0 && v.phase !== 'lobby' && v.phase !== 'final' ? `Ronda ${v.round} · Sala ${v.code}` : `Sala ${v.code}`;
+    connectionEl.classList.toggle('hidden', !connectionEl.textContent);
+
+    // Un expulsado nuevo en esta ronda (visto en vivo, no al recargar): primero el suspenso.
+    const ejectedCount = v.ejectedIds.length;
+    const freshEjection = !!seenEjected && seenEjected.round === v.round && ejectedCount > seenEjected.count;
+    seenEjected = { round: v.round, count: ejectedCount };
+    if (freshEjection) {
+      const last = v.ejectedIds[ejectedCount - 1];
+      playSuspense(playerName(last), (v.card?.impostorCount ?? v.results?.impostorIds.length ?? 1) > 1);
+      return;
+    }
+
+    if (v.phase !== lastPhase) {
+      if (v.phase === 'reveal') setCardShown(false);
+      if (v.phase === 'voting') selectedVote = null;
+      lastPhase = v.phase;
+    }
+    if (v.card) fillCard(v);
+
+    const mine = me();
+    if (mine?.waiting && v.phase !== 'lobby' && v.phase !== 'final' && v.phase !== 'voting') {
+      show('waiting');
+      return;
+    }
+
+    switch (v.phase) {
+      case 'lobby':
+        renderLobby(v);
+        show('lobby');
+        break;
+      case 'reveal':
+        renderReveal(v);
+        show('reveal');
+        break;
+      case 'discussion':
+        renderDiscussion(v);
+        show('discussion');
+        break;
+      case 'voting':
+        renderVoting(v);
+        show('voting');
+        break;
+      case 'results':
+        renderResults(v);
+        show('results');
+        break;
+      case 'final':
+        renderFinal(v);
+        show('final');
+        break;
+    }
+  }
+
+  // --- Hojas ---
+
+  document.querySelectorAll<HTMLElement>('[data-open]').forEach((btn) => {
+    btn.addEventListener('click', () => $<HTMLDialogElement>(btn.dataset.open!).showModal());
+  });
+  document.querySelectorAll<HTMLElement>('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const dialog = btn.closest('dialog')!;
+      if (dialog === categoriesSheet && selectedCount() === 0) {
+        $('categories-error').classList.remove('hidden');
+        return;
+      }
+      $('categories-error').classList.add('hidden');
+      dialog.close();
+    });
+  });
+  document.querySelectorAll<HTMLDialogElement>('dialog').forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+      if (event.target === dialog && !(dialog === categoriesSheet && selectedCount() === 0)) dialog.close();
+    });
+  });
+
+  // --- Salir (dos toques) ---
+
+  const leaveBtn = $<HTMLButtonElement>('leave-btn');
+  leaveBtn.addEventListener('click', () => {
+    if (!leaveBtn.dataset.armed) {
+      leaveBtn.dataset.armed = 'true';
+      leaveBtn.textContent = leaveBtn.dataset.confirm ?? '¿Seguro?';
+      window.setTimeout(() => {
+        delete leaveBtn.dataset.armed;
+        leaveBtn.textContent = 'Salir';
+      }, 3000);
+      return;
+    }
+    client.leave();
+    location.href = '/online/';
+  });
+
+  // --- Arranque ---
+
+  if (!isRoomCode(code)) {
+    $('gone-detail').textContent = 'El link no tiene un código de sala válido.';
+    show('gone');
+  } else {
+    if (!savedToken(code)) $('room-label').textContent = `Sala ${code}`;
+    client.connect();
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && client.wake());
+    window.addEventListener('online', () => client.wake());
+  }
+</script>

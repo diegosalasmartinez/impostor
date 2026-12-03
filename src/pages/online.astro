@@ -1,0 +1,160 @@
+---
+import Layout from '../layouts/Layout.astro';
+import ThemeToggle from '../components/ThemeToggle.astro';
+import Wordmark from '../components/Wordmark.astro';
+---
+
+<Layout
+  title="Impostor online: cada uno con su celular"
+  description="Crea una sala, compartan el código o el QR y cada uno ve su carta en su propio celular."
+>
+  <div class="mx-auto flex min-h-svh w-full max-w-lg flex-col">
+    <header class="flex items-center justify-between px-5 pt-4">
+      <Wordmark href="/" />
+      <ThemeToggle />
+    </header>
+
+    <main class="flex flex-1 flex-col px-5 pt-6">
+      <h1 class="text-display">Cada uno con su celular</h1>
+      <p class="text-lead text-muted mt-3">
+        Uno crea la sala y los demás entran con el código o escaneando el QR. Las pistas se dicen en voz alta.
+      </p>
+
+      <form id="online-form" class="mt-6 flex flex-1 flex-col gap-4" autocomplete="off">
+        <div class="panel p-4">
+          <label for="online-name" class="text-h3 block">Tu nombre</label>
+          <input
+            id="online-name"
+            class="input mt-3"
+            placeholder="Nombre"
+            maxlength="20"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="words"
+            spellcheck="false"
+            enterkeyhint="go"
+            required
+          />
+        </div>
+
+        <div class="panel p-4">
+          <label for="online-code" class="text-h3 block">¿Te pasaron un código?</label>
+          <div class="mt-3 flex gap-2">
+            <input
+              id="online-code"
+              class="input flex-1 uppercase tracking-[0.2em]"
+              placeholder="ABCDE"
+              maxlength="5"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              enterkeyhint="go"
+            />
+            <button id="join-room" type="button" class="btn btn-secondary">Entrar</button>
+          </div>
+        </div>
+
+        <p id="online-error" class="text-small text-danger hidden" role="alert"></p>
+
+        <div class="action-bar -mx-5 mt-auto">
+          <button id="create-room" type="submit" class="btn btn-primary w-full">Crear sala</button>
+          <a href="/" class="btn-link">Jugar con un solo celular</a>
+        </div>
+      </form>
+    </main>
+  </div>
+</Layout>
+
+<script>
+  import { savedName, saveName } from '../lib/online/client';
+  import { isRoomCode, normalizeCode } from '../lib/online/protocol';
+
+  const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+  const form = $<HTMLFormElement>('online-form');
+  const nameInput = $<HTMLInputElement>('online-name');
+  const codeInput = $<HTMLInputElement>('online-code');
+  const createBtn = $<HTMLButtonElement>('create-room');
+  const joinBtn = $<HTMLButtonElement>('join-room');
+  const errorEl = $('online-error');
+
+  nameInput.value = savedName();
+  const fromUrl = normalizeCode(new URLSearchParams(location.search).get('c') ?? '');
+  if (fromUrl) codeInput.value = fromUrl;
+
+  function showError(message: string) {
+    errorEl.textContent = message;
+    errorEl.classList.remove('hidden');
+  }
+
+  function readName(): string | null {
+    const name = nameInput.value.replace(/\s+/g, ' ').trim();
+    if (!name) {
+      showError('Escribe tu nombre.');
+      nameInput.focus();
+      return null;
+    }
+    saveName(name);
+    return name;
+  }
+
+  function goToRoom(code: string) {
+    // La sala usa el nombre guardado para entrar sin volver a preguntarlo.
+    try {
+      sessionStorage.setItem('impostor_autojoin', code);
+    } catch {
+      // modo privado: la sala pedirá el nombre
+    }
+    location.href = `/sala/${code}`;
+  }
+
+  codeInput.addEventListener('input', () => {
+    codeInput.value = normalizeCode(codeInput.value);
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    // Enter en el campo del código entra a esa sala en vez de crear otra.
+    if (document.activeElement === codeInput && codeInput.value) {
+      joinBtn.click();
+      return;
+    }
+    if (!readName()) return;
+    createBtn.disabled = true;
+    createBtn.textContent = 'Creando sala…';
+    try {
+      const response = await fetch('/api/rooms', { method: 'POST' });
+      const data = (await response.json()) as { code?: string; error?: string };
+      if (!response.ok || !data.code) throw new Error(data.error);
+      goToRoom(data.code);
+    } catch (error) {
+      showError((error as Error).message || 'No se pudo crear la sala. Revisa tu conexión.');
+      createBtn.disabled = false;
+      createBtn.textContent = 'Crear sala';
+    }
+  });
+
+  joinBtn.addEventListener('click', async () => {
+    const code = normalizeCode(codeInput.value);
+    if (!isRoomCode(code)) {
+      showError('El código tiene 5 letras.');
+      codeInput.focus();
+      return;
+    }
+    if (!readName()) return;
+    joinBtn.disabled = true;
+    try {
+      const response = await fetch(`/api/rooms/${code}`);
+      const data = (await response.json()) as { exists?: boolean };
+      if (!data.exists) {
+        showError(`No hay ninguna sala ${code}. Revisa el código.`);
+        return;
+      }
+      goToRoom(code);
+    } catch {
+      showError('No se pudo conectar. Revisa tu conexión.');
+    } finally {
+      joinBtn.disabled = false;
+    }
+  });
+</script>

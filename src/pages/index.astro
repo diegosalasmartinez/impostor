@@ -21,7 +21,10 @@ const categories = getCategoryNames();
         <p class="text-lead text-muted mt-3">
           Todos reciben la misma palabra menos uno. Den pistas y descubran al impostor.
         </p>
-        <button type="button" class="btn-link -ml-3 mt-2 hidden lg:inline-flex" data-open="how-to-sheet">Cómo se juega</button>
+        <div class="-ml-3 mt-2 flex flex-wrap items-center">
+          <a href="/online/" class="btn-link">Jugar online, cada uno con su celular</a>
+          <button type="button" class="btn-link hidden lg:inline-flex" data-open="how-to-sheet">Cómo se juega</button>
+        </div>
         <div class="mt-10 hidden lg:block">
           <CardsArt />
         </div>

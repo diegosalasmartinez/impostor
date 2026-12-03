@@ -8,7 +8,7 @@ reason. It overrides the generic ui-kit rules where they differ.
 - What it is: a Spanish word party game (social deduction) for 3 or more players (no upper limit), played in person.
 - Who uses it, where, on what device: friends at a get-together, mostly at night, passing one phone around. They just want to play for a while.
 - The one primary action (every screen is judged by it): start a game in seconds. Inside the game: the one next step of the current phase.
-- What it is *best at* (copy leads with this, never with counts): starts in seconds, no sign-up, works offline, one phone is enough.
+- What it is *best at* (copy leads with this, never with counts): starts in seconds, no sign-up, works offline, one phone is enough. Online mode (one phone each) is a secondary entry from the home.
 - Nobody needs to be convinced. No marketing sections, no feature lists.
 
 ## Brand
@@ -65,4 +65,5 @@ phone-width column on desktop is fine for them.
 | 2026-12-03 | Bricolage Grotesque replaces Space Grotesk | More board-game character, outside the Google top 10 | whole site |
 | 2026-12-03 | "Terminar juego" opens a final screen with winner and ranking | It used to drop players on the home with nothing; the owner expected the ranking | game final phase |
 | 2026-12-03 | No player limit; impostors 1 by default, up to players - 2, chosen with a stepper on the home | Owner: let groups pick, but always at least 2 non-impostors | home, game logic |
+| 2026-12-03 | Online mode screens reuse the game system: QR on a paper tile, one action per screen, guests see who they wait for instead of a disabled button | One phone per player; the host drives the round | /online, /sala |
 | 2026-12-03 | Screen structure: one action per screen at the bottom, card metaphor for the secret, rules in a sheet, no header/footer chrome in game | Approved structure proposal; primary action is starting fast | home and every game phase |

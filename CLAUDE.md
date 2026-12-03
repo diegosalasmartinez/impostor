@@ -6,6 +6,7 @@
 
 ## Tech Stack
 
+- **Hosting**: one Cloudflare Worker (`worker/`) serves the static build (`dist/`) and the online rooms (Durable Objects, `wrangler.jsonc`)
 - **Framework**: Astro
 - **Styling**: Tailwind CSS 4 with design tokens in `src/styles/global.css` (dark + light themes)
 - **Language**: TypeScript
@@ -16,15 +17,22 @@
 ```
 src/
 ├── data/words.ts        # Categories and Spanish words
-├── lib/gameState.ts     # Game logic and state management
+├── lib/deck.ts          # Shared rules (word/impostor picks, scoring, ranking) for both modes
+├── lib/gameState.ts     # Pass-the-phone game logic and localStorage state
+├── lib/online/          # Online mode: protocol.ts (messages), logic.ts (pure room rules), client.ts (browser WebSocket)
 ├── lib/html.ts          # escapeHtml / initial helpers
 ├── lib/tones.ts         # Rotating player tones (bg-tone-0..3)
 ├── components/          # Wordmark, ThemeToggle, CardsArt
 ├── layouts/Layout.astro # Main layout
 ├── pages/
-│   ├── index.astro      # Home - add players
-│   └── game.astro       # Game - all phases
+│   ├── index.astro      # Home - add players (pass-the-phone)
+│   ├── game.astro       # Pass-the-phone game - all phases
+│   ├── online.astro     # Online: create a room or join with a code
+│   └── sala.astro       # Online room (/sala/CODE): lobby with QR, private card, secret voting
 └── styles/global.css    # Tailwind styles
+worker/
+├── index.ts             # Routes: /api/rooms, /api/rooms/:code/ws, /sala/:code, static assets
+└── room.ts              # Durable Object per room (hibernating WebSockets, host transfer, idle expiry)
 ```
 
 ## Game Phases
@@ -43,8 +51,18 @@ pnpm install   # Install dependencies
 pnpm dev       # Dev server
 pnpm check     # Type check (astro check)
 pnpm build     # Type check + production build
-pnpm preview   # Preview production build
+pnpm preview   # Preview production build (static only, no online rooms)
+pnpm dev:online  # Build + wrangler dev: full site with online rooms on http://localhost:8787
+pnpm deploy    # Build + wrangler deploy (needs the owner's OK)
 ```
+
+## Online mode
+
+- One phone per player. Host creates a room (5-letter code + QR to `/sala/CODE`); the first player in is the host ("Arma la partida").
+- The Durable Object sends each phone its own view (`viewFor`); the secret word only goes to non-impostors in the round.
+- Clues are said out loud; the app shows turn order. Voting is secret and simultaneous, revealed when all connected voters voted. A tie re-votes among the tied; a second tie is decided by luck.
+- Same multi-impostor rule as offline. Reconnect with the token in localStorage, or by typing the same name if that player is disconnected. Late joiners play from the next round.
+- Host disconnected for 20 s hands over to the first connected player. Rooms expire after 12 h idle.
 
 ## Current State
 
