@@ -26,6 +26,15 @@ export interface RoomPlayer {
   impostorWins: number;
 }
 
+/** Un celular que dijo "Soy yo" y espera que lo dejen entrar como ese jugador. */
+export interface Claim {
+  id: string;
+  playerId: string;
+}
+
+/** Si quien arma la partida dice que no, ese lugar no se puede volver a pedir por este tiempo. */
+export const CLAIM_COOLDOWN_MS = 30_000;
+
 export interface Room {
   code: string;
   createdAt: number;
@@ -46,6 +55,9 @@ export interface Room {
   lastBallot: BallotView | null;
   ejectedIds: string[];
   impostorsWon: boolean | null;
+  claims: Claim[];
+  /** playerId -> hasta cuándo no se puede pedir su lugar (después de un "no"). */
+  claimBlockedUntil: Record<string, number>;
 }
 
 export type Connected = ReadonlySet<string>;
@@ -71,7 +83,16 @@ export function createRoom(code: string, now = Date.now()): Room {
     lastBallot: null,
     ejectedIds: [],
     impostorsWon: null,
+    claims: [],
+    claimBlockedUntil: {},
   };
+}
+
+/** Salas guardadas antes de que existieran las solicitudes de "Soy yo". */
+export function upgradeRoom(room: Room): Room {
+  room.claims ??= [];
+  room.claimBlockedUntil ??= {};
+  return room;
 }
 
 export function cleanName(raw: unknown): string {
@@ -85,30 +106,26 @@ const inGame = (room: Room) => room.phase !== 'lobby' && room.phase !== 'final';
 const isHost = (room: Room, playerId: string) => room.hostId === playerId;
 const roundPlayers = (room: Room) => room.players.filter((p) => !p.waiting);
 const findPlayer = (room: Room, playerId: string) => room.players.find((p) => p.id === playerId);
+const findByName = (room: Room, name: string) => room.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
 
 /**
- * Entra a la sala. Con token: vuelve el mismo jugador. Sin token pero con el
- * nombre de alguien desconectado: retoma su lugar (cerró la pestaña, cambió de celular).
+ * Entra a la sala. Con token: vuelve el mismo jugador. Con un nombre que ya está
+ * en la sala: `taken`, y el celular elige entre "Soy yo" (requestClaim) o cambiar de nombre.
  */
 export function join(
   room: Room,
   rawName: string,
   token: string | undefined,
-  connected: Connected,
   makeId: () => string,
-): { player: RoomPlayer } | { error: string } {
+): { player: RoomPlayer } | { taken: RoomPlayer } | { error: string } {
   const byToken = token ? room.players.find((p) => p.token === token) : undefined;
   if (byToken) return { player: byToken };
 
   const name = cleanName(rawName);
   if (!name) return { error: 'Escribe tu nombre.' };
 
-  const sameName = room.players.find((p) => p.name.toLowerCase() === name.toLowerCase());
-  if (sameName) {
-    if (connected.has(sameName.id)) return { error: `Ya hay alguien llamado ${sameName.name} en la sala.` };
-    sameName.token = makeId();
-    return { player: sameName };
-  }
+  const sameName = findByName(room, name);
+  if (sameName) return { taken: sameName };
 
   if (room.players.length >= MAX_ROOM_PLAYERS) return { error: 'La sala está llena.' };
 
@@ -305,10 +322,73 @@ export function leave(room: Room, by: string, connected: Connected): void {
 
 function dropPlayer(room: Room, playerId: string, connected: Connected): void {
   room.players = room.players.filter((p) => p.id !== playerId);
+  room.claims = room.claims.filter((c) => c.playerId !== playerId);
+  delete room.claimBlockedUntil[playerId];
   room.settings.impostorCount = clampImpostors(room.settings.impostorCount, room.players.length);
   if (room.hostId === playerId) {
     room.hostId = (room.players.find((p) => connected.has(p.id)) ?? room.players[0])?.id ?? null;
   }
+}
+
+/**
+ * "Soy yo": pide el lugar del jugador con ese nombre. Lo decide quien arma la
+ * partida. Si no hay nadie conectado que pueda decidir, entra directo.
+ */
+export function requestClaim(
+  room: Room,
+  rawName: string,
+  claimId: string,
+  connected: Connected,
+  now: number,
+  makeId: () => string,
+): { claim: Claim; player: RoomPlayer } | { player: RoomPlayer } | { error: string } {
+  const player = findByName(room, cleanName(rawName));
+  if (!player) return { error: 'Ya no hay nadie con ese nombre en la sala. Entra con tu nombre.' };
+  if (![...connected].some((id) => findPlayer(room, id))) {
+    player.token = makeId();
+    return { player };
+  }
+  if (room.claims.some((c) => c.playerId === player.id)) {
+    return { error: `Alguien más está pidiendo entrar como ${player.name}. Espera un momento.` };
+  }
+  if ((room.claimBlockedUntil[player.id] ?? 0) > now) {
+    return { error: `No te dejaron entrar como ${player.name}. Espera un poco antes de volver a pedir.` };
+  }
+  const claim = { id: claimId, playerId: player.id };
+  room.claims.push(claim);
+  return { claim, player };
+}
+
+export function cancelClaim(room: Room, claimId: string): void {
+  room.claims = room.claims.filter((c) => c.id !== claimId);
+}
+
+/**
+ * Quien arma la partida responde una solicitud. Si la deja entrar, el jugador
+ * recibe un token nuevo y el celular de antes queda fuera.
+ */
+export function answerClaim(
+  room: Room,
+  by: string,
+  claimId: string,
+  allow: boolean,
+  now: number,
+  makeId: () => string,
+): { allowed: RoomPlayer } | { rejected: RoomPlayer } | { error: string } {
+  if (!isHost(room, by)) return { error: 'Solo quien arma la partida puede dejar entrar a alguien.' };
+  const claim = room.claims.find((c) => c.id === claimId);
+  const player = claim && findPlayer(room, claim.playerId);
+  cancelClaim(room, claimId);
+  if (!claim || !player) return { error: 'Esa solicitud ya no está.' };
+  for (const [id, until] of Object.entries(room.claimBlockedUntil)) {
+    if (until <= now) delete room.claimBlockedUntil[id];
+  }
+  if (!allow) {
+    room.claimBlockedUntil[player.id] = now + CLAIM_COOLDOWN_MS;
+    return { rejected: player };
+  }
+  player.token = makeId();
+  return { allowed: player };
 }
 
 /** Si quien arma la partida se fue, pasa a la primera persona conectada. */
@@ -370,5 +450,6 @@ export function viewFor(room: Room, playerId: string, connected: Connected): Roo
             category: room.category,
           }
         : null,
+    claims: isHost(room, playerId) ? room.claims.filter((c) => findPlayer(room, c.playerId)) : [],
   };
 }

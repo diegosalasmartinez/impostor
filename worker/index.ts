@@ -4,6 +4,9 @@
  *   GET  /api/rooms/:code        si la sala existe
  *   GET  /api/rooms/:code/ws     WebSocket de la sala
  *   GET  /sala/:code             la página de la sala (el código se lee en el navegador)
+ *
+ * Crear salas y buscarlas tiene un límite por IP, para que nadie cree salas sin
+ * parar ni pruebe códigos hasta dar con una sala activa.
  */
 import { CODE_ALPHABET, CODE_LENGTH, isRoomCode } from '../src/lib/online/protocol';
 
@@ -12,6 +15,21 @@ export { Room } from './room';
 interface Env {
   ASSETS: Fetcher;
   ROOMS: DurableObjectNamespace;
+  CREATE_LIMIT: RateLimit;
+  LOOKUP_LIMIT: RateLimit;
+}
+
+const TOO_MANY = 'Muchos intentos seguidos. Espera un minuto y vuelve a probar.';
+
+/** true si esta IP todavía puede hacer esto en el último minuto. */
+async function allowed(limiter: RateLimit, request: Request): Promise<boolean> {
+  const ip = request.headers.get('cf-connecting-ip') ?? 'local';
+  try {
+    return (await limiter.limit({ key: ip })).success;
+  } catch {
+    // Si el contador falla, mejor dejar jugar.
+    return true;
+  }
 }
 
 function randomCode(): string {
@@ -27,6 +45,7 @@ export default {
     const path = url.pathname;
 
     if (path === '/api/rooms' && request.method === 'POST') {
+      if (!(await allowed(env.CREATE_LIMIT, request))) return Response.json({ error: TOO_MANY }, { status: 429 });
       for (let attempt = 0; attempt < 8; attempt++) {
         const code = randomCode();
         const response = await roomStub(env, code).fetch(`https://room/init?code=${code}`, { method: 'POST' });
@@ -39,6 +58,7 @@ export default {
     if (api) {
       const code = api[1].toUpperCase();
       if (!isRoomCode(code)) return Response.json({ exists: false }, { status: 404 });
+      if (!(await allowed(env.LOOKUP_LIMIT, request))) return Response.json({ error: TOO_MANY }, { status: 429 });
       const stub = roomStub(env, code);
       if (api[2]) return stub.fetch(new Request('https://room/ws', request));
       return stub.fetch('https://room/info');

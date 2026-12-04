@@ -61,7 +61,8 @@ pnpm deploy    # Build + wrangler deploy (needs the owner's OK)
 - One phone per player. Host creates a room (5-letter code + QR to `/sala/CODE`); the first player in is the host ("Arma la partida").
 - The Durable Object sends each phone its own view (`viewFor`); the secret word only goes to non-impostors in the round.
 - Clues are said out loud; the app shows turn order. Voting is secret and simultaneous, revealed when all connected voters voted. A tie re-votes among the tied; a second tie is decided by luck.
-- Same multi-impostor rule as offline. Reconnect with the token in localStorage, or by typing the same name if that player is disconnected. Late joiners play from the next round.
+- Same multi-impostor rule as offline. A phone that loses connection comes back on its own with the token in localStorage. Typing a name already in the room shows "Soy yo" or "Cambiar nombre": "Soy yo" asks the host, who lets them in or not (the phone that had that seat is closed and everyone sees a notice); after a "no" that seat cannot be asked for again for 30 s; one request per seat at a time; if nobody connected can decide, they get in directly. Late joiners play from the next round.
+- Rate limits per IP (Workers Rate Limiting, `ratelimits` in `wrangler.jsonc`): 10 rooms created and 300 lookups or connections per minute; above that the API answers 429 "Muchos intentos seguidos"
 - Host disconnected for 20 s hands over to the first connected player. A room closes and is deleted after 15 min without a play (joining, reconnecting or disconnecting does not count); phones see "La sala se cerró…".
 
 ## Current State

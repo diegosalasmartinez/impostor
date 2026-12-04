@@ -20,7 +20,11 @@ const MAX_MESSAGE_BYTES = 16_384;
 
 interface Attachment {
   playerId: string | null;
+  /** Solicitud de "Soy yo" pendiente de este celular. */
+  claimId?: string | null;
 }
+
+const newId = () => crypto.randomUUID();
 
 export class Room extends DurableObject {
   private room: RoomState | null = null;
@@ -28,7 +32,8 @@ export class Room extends DurableObject {
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      this.room = (await ctx.storage.get<RoomState>('room')) ?? null;
+      const saved = await ctx.storage.get<RoomState>('room');
+      this.room = saved ? logic.upgradeRoom(saved) : null;
     });
     // El "ping" del celular se contesta sin despertar a la sala.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
@@ -81,9 +86,13 @@ export class Room extends DurableObject {
 
     if (message.type === 'join') {
       const playersBefore = room.players.length;
-      const result = logic.join(room, message.name, message.token, this.connected(ws), () => crypto.randomUUID());
+      const result = logic.join(room, message.name, message.token, newId);
       if ('error' in result) {
         this.send(ws, { type: 'error', message: result.error });
+        return;
+      }
+      if ('taken' in result) {
+        this.send(ws, { type: 'nameTaken', name: result.taken.name });
         return;
       }
       ws.serializeAttachment({ playerId: result.player.id } satisfies Attachment);
@@ -95,9 +104,60 @@ export class Room extends DurableObject {
       return;
     }
 
+    if (message.type === 'claim') {
+      if (attachment.playerId) return;
+      if (attachment.claimId) logic.cancelClaim(room, attachment.claimId);
+      const claimId = newId();
+      const result = logic.requestClaim(room, String(message.name), claimId, this.connected(), Date.now(), newId);
+      if ('error' in result) {
+        ws.serializeAttachment({ playerId: null } satisfies Attachment);
+        this.send(ws, { type: 'claimEnded', message: result.error });
+      } else if ('claim' in result) {
+        ws.serializeAttachment({ playerId: null, claimId } satisfies Attachment);
+      } else {
+        // No había nadie conectado que pudiera decidir: entra directo.
+        this.seat(ws, result.player);
+      }
+      await this.commit(undefined, false);
+      return;
+    }
+
+    if (message.type === 'claimCancel') {
+      if (attachment.claimId) logic.cancelClaim(room, attachment.claimId);
+      ws.serializeAttachment({ playerId: attachment.playerId } satisfies Attachment);
+      await this.commit(undefined, false);
+      return;
+    }
+
     const by = attachment.playerId;
     if (!by || !room.players.some((p) => p.id === by)) {
       this.send(ws, { type: 'error', message: 'Primero entra a la sala.' });
+      return;
+    }
+
+    if (message.type === 'claimAnswer') {
+      const claimId = String(message.claimId);
+      const requester = this.socketOfClaim(claimId);
+      if (room.hostId !== by) {
+        this.send(ws, { type: 'error', message: 'Solo quien arma la partida puede dejar entrar a alguien.' });
+        return;
+      }
+      if (!requester) {
+        // El celular que pidió ya se fue: no cambiar el token de nadie.
+        logic.cancelClaim(room, claimId);
+        this.send(ws, { type: 'error', message: 'Esa persona ya no está esperando.' });
+      } else {
+        const result = logic.answerClaim(room, by, claimId, message.allow === true, Date.now(), newId);
+        if ('error' in result) {
+          this.send(ws, { type: 'error', message: result.error });
+        } else if ('rejected' in result) {
+          requester.serializeAttachment({ playerId: null } satisfies Attachment);
+          this.send(requester, { type: 'claimEnded', message: `No te dejaron entrar como ${result.rejected.name}.` });
+        } else {
+          this.seat(requester, result.allowed);
+        }
+      }
+      await this.commit(undefined, false);
       return;
     }
 
@@ -158,6 +218,8 @@ export class Room extends DurableObject {
 
   private async onDisconnect(ws: WebSocket): Promise<void> {
     if (!this.room) return;
+    const attachment = ws.deserializeAttachment() as Attachment | null;
+    if (attachment?.claimId) logic.cancelClaim(this.room, attachment.claimId);
     const connected = this.connected(ws);
     // Alguien que faltaba se fue: quizá ya están todos listos o ya votaron todos.
     logic.advance(this.room, connected);
@@ -194,15 +256,48 @@ export class Room extends DurableObject {
     return ids;
   }
 
-  private closeSocketsOf(playerId: string): void {
+  private closeSocketsOf(
+    playerId: string,
+    message = 'Quien arma la partida te quitó de la sala.',
+    extra: { title?: string; rejoin?: boolean } = { title: 'Te sacaron de la sala' },
+  ): void {
     for (const socket of this.ctx.getWebSockets()) {
       const attachment = socket.deserializeAttachment() as Attachment | null;
       if (attachment?.playerId === playerId) {
         socket.serializeAttachment({ playerId: null } satisfies Attachment);
-        this.send(socket, { type: 'error', message: 'Te sacaron de la sala.', fatal: true });
+        this.send(socket, { type: 'error', message, fatal: true, ...extra });
         socket.close(4403, 'removed');
       }
     }
+  }
+
+  private socketOfClaim(claimId: string): WebSocket | undefined {
+    return this.ctx.getWebSockets().find((socket) => {
+      const attachment = socket.deserializeAttachment() as Attachment | null;
+      return socket.readyState === WebSocket.OPEN && attachment?.claimId === claimId;
+    });
+  }
+
+  /**
+   * Este celular pasa a ser `player` (lo dejaron entrar con "Soy yo"). El celular
+   * que tenía ese lugar queda fuera, y todos se enteran para que nadie lo haga a escondidas.
+   */
+  private seat(ws: WebSocket, player: RoomState['players'][number]): void {
+    if (!this.room) return;
+    this.closeSocketsOf(
+      player.id,
+      `Alguien entró como ${player.name} desde otro celular. Si no fuiste tú, avísale a quien arma la partida y vuelve a entrar.`,
+      { title: 'Tu lugar lo tomó otro celular', rejoin: true },
+    );
+    ws.serializeAttachment({ playerId: player.id } satisfies Attachment);
+    this.send(ws, { type: 'joined', playerId: player.id, token: player.token });
+    for (const socket of this.ctx.getWebSockets()) {
+      const attachment = socket.deserializeAttachment() as Attachment | null;
+      if (socket === ws || !attachment?.playerId) continue;
+      this.send(socket, { type: 'notice', message: `${player.name} volvió a entrar desde otro celular.` });
+    }
+    // Volvió alguien: puede destrabar la revelación o la votación.
+    logic.advance(this.room, this.connected());
   }
 
   /** `played`: fue una jugada (cuenta para no cerrar la sala por inactividad). */
@@ -219,9 +314,22 @@ export class Room extends DurableObject {
     const room = this.room;
     if (!room) return;
     const connected = this.connected(closing);
+    const hostName = room.players.find((p) => p.id === room.hostId)?.name ?? '';
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === closing || socket.readyState !== WebSocket.OPEN) continue;
       const attachment = socket.deserializeAttachment() as Attachment | null;
+      if (attachment?.claimId) {
+        // Celulares esperando un "Soy yo": a quién esperan, o que ya no hay nada que esperar.
+        const claim = room.claims.find((c) => c.id === attachment.claimId);
+        const player = claim && room.players.find((p) => p.id === claim.playerId);
+        if (player) {
+          this.send(socket, { type: 'claimPending', name: player.name, hostName });
+        } else {
+          socket.serializeAttachment({ playerId: null } satisfies Attachment);
+          this.send(socket, { type: 'claimEnded', message: 'Esa persona ya no está en la sala. Puedes entrar con tu nombre.' });
+        }
+        continue;
+      }
       if (!attachment?.playerId) continue;
       this.send(socket, { type: 'state', view: logic.viewFor(room, attachment.playerId, connected) });
     }

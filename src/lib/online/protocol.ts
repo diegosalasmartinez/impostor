@@ -67,6 +67,8 @@ export interface RoomView {
     word: string;
     category: string;
   } | null;
+  /** Solo para quien arma la partida: celulares que piden entrar con el nombre de alguien. */
+  claims: { id: string; playerId: string }[];
 }
 
 export type ClientMessage =
@@ -81,12 +83,26 @@ export type ClientMessage =
   | { type: 'endGame' }
   | { type: 'playAgain' }
   | { type: 'remove'; playerId: string }
-  | { type: 'leave' };
+  | { type: 'leave' }
+  /** "Soy yo": pedir el lugar de un jugador que ya está en la sala. */
+  | { type: 'claim'; name: string }
+  | { type: 'claimCancel' }
+  /** Quien arma la partida deja entrar (o no) a quien pidió un lugar. */
+  | { type: 'claimAnswer'; claimId: string; allow: boolean };
 
 export type ServerMessage =
   | { type: 'joined'; playerId: string; token: string }
   | { type: 'state'; view: RoomView }
-  | { type: 'error'; message: string; fatal?: boolean };
+  /** `fatal`: este celular queda fuera; `title` y `rejoin` cambian esa pantalla final. */
+  | { type: 'error'; message: string; fatal?: boolean; title?: string; rejoin?: boolean }
+  /** Ya hay alguien con ese nombre: ¿eres tú o entras con otro nombre? */
+  | { type: 'nameTaken'; name: string }
+  /** La solicitud de "Soy yo" está esperando a quien arma la partida. */
+  | { type: 'claimPending'; name: string; hostName: string }
+  /** La solicitud terminó sin entrar (no lo dejaron, el jugador ya no está…). */
+  | { type: 'claimEnded'; message: string }
+  /** Aviso para todos, que no es un error. */
+  | { type: 'notice'; message: string };
 
 export const MAX_NAME = 20;
 /** Tope de seguridad por sala; en la práctica nadie llega. */

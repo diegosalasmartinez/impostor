@@ -19,6 +19,16 @@ const categories = getCategoryNames();
     <p id="connection" class="mx-5 mb-2 hidden rounded-pill bg-panel-2 px-4 py-2 text-center text-small font-semibold" role="status"></p>
     <p id="toast" class="mx-5 mb-2 hidden rounded-pill bg-panel-2 px-4 py-2 text-center text-small font-semibold text-danger" role="alert"></p>
 
+    <!-- Solo quien arma la partida: alguien dijo "Soy yo" con el nombre de otro jugador -->
+    <div id="claim-request" class="panel mx-5 mb-3 hidden p-4" role="alert">
+      <p id="claim-request-title" class="text-body font-semibold"></p>
+      <p id="claim-request-detail" class="text-small text-muted mt-1"></p>
+      <div class="mt-3 flex items-center gap-2">
+        <button id="claim-allow" type="button" class="btn btn-secondary flex-1">Dejar entrar</button>
+        <button id="claim-deny" type="button" class="btn-link">No</button>
+      </div>
+    </div>
+
     <main class="flex flex-1 flex-col">
       <!-- Conectando -->
       <section id="phase-loading" class="phase flex flex-1 flex-col items-center justify-center px-5 pb-24 text-center">
@@ -32,7 +42,8 @@ const categories = getCategoryNames();
           <p id="gone-detail" class="text-lead text-muted mt-3">Puede que el código esté mal o que la sala se haya cerrado.</p>
         </div>
         <div class="action-bar">
-          <a href="/online/" class="btn btn-primary w-full">Crear o buscar otra sala</a>
+          <a id="gone-rejoin" href="" class="btn btn-primary hidden w-full">Volver a entrar</a>
+          <a id="gone-other" href="/online/" class="btn btn-primary w-full">Crear o buscar otra sala</a>
         </div>
       </section>
 
@@ -59,6 +70,19 @@ const categories = getCategoryNames();
             <button type="submit" class="btn btn-primary w-full">Entrar</button>
           </div>
         </form>
+      </section>
+
+      <!-- Ese nombre ya está en la sala: "Soy yo" o cambiar de nombre -->
+      <section id="phase-claim" class="phase hidden flex-1 flex-col" aria-labelledby="claim-title">
+        <div class="flex-1 px-5 pt-4">
+          <h1 id="claim-title" class="text-display break-words"></h1>
+          <p id="claim-detail" class="text-lead text-muted mt-3"></p>
+        </div>
+        <div class="action-bar">
+          <button id="claim-btn" type="button" class="btn btn-primary w-full">Soy yo</button>
+          <p id="claim-wait" class="text-body text-muted flex min-h-14 hidden items-center justify-center text-center"></p>
+          <button id="claim-back" type="button" class="btn-link">Cambiar nombre</button>
+        </div>
       </section>
 
       <!-- Sala de espera -->
@@ -289,7 +313,7 @@ const categories = getCategoryNames();
   const code = normalizeCode(pathCode);
   const roomUrl = `${location.origin}/sala/${code}`;
 
-  const phases = ['loading', 'gone', 'join', 'lobby', 'waiting', 'reveal', 'discussion', 'voting', 'suspense', 'results', 'final'] as const;
+  const phases = ['loading', 'gone', 'join', 'claim', 'lobby', 'waiting', 'reveal', 'discussion', 'voting', 'suspense', 'results', 'final'] as const;
   type Screen = (typeof phases)[number];
 
   function show(screen: Screen) {
@@ -337,8 +361,11 @@ const categories = getCategoryNames();
   const toastEl = $('toast');
   let toastTimer: number | undefined;
 
-  function toast(message: string) {
+  /** `notice`: aviso normal en vez de error. */
+  function toast(message: string, notice = false) {
     toastEl.textContent = message;
+    toastEl.classList.toggle('text-danger', !notice);
+    toastEl.setAttribute('role', notice ? 'status' : 'alert');
     toastEl.classList.remove('hidden');
     window.clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toastEl.classList.add('hidden'), 4000);
@@ -353,11 +380,18 @@ const categories = getCategoryNames();
   const client = new RoomClient(code, {
     onView(next) {
       view = next;
+      renderClaimRequest(next);
       render();
     },
-    onError(message, fatal) {
+    onError(message, fatal, extra) {
       if (fatal) {
+        if (extra?.title) $('gone-title').textContent = extra.title;
         $('gone-detail').textContent = message;
+        // Volver a entrar: primero ese botón, y buscar otra sala pasa a ser un enlace.
+        const rejoin = !!extra?.rejoin;
+        $<HTMLAnchorElement>('gone-rejoin').href = `/sala/${code}`;
+        $('gone-rejoin').classList.toggle('hidden', !rejoin);
+        $('gone-other').className = rejoin ? 'btn-link' : 'btn btn-primary w-full';
         show('gone');
         return;
       }
@@ -381,7 +415,78 @@ const categories = getCategoryNames();
       show('join');
       joinName.focus();
     },
+    onNameTaken(name) {
+      claimName = name;
+      $('claim-title').textContent = `Ya hay alguien llamado ${name}`;
+      $('claim-detail').textContent = `Si eres tú y entraste desde otro celular, toca Soy yo y quien arma la partida te deja entrar. Si eres otra persona, entra con otro nombre.`;
+      showClaim(false);
+    },
+    onClaimPending(name, host) {
+      $('claim-title').textContent = `Esperando a ${host || 'quien arma la partida'}`;
+      $('claim-detail').textContent = `Tiene que dejarte entrar como ${name} desde su celular.`;
+      $('claim-wait').textContent = 'Te avisamos aquí apenas responda.';
+      showClaim(true);
+    },
+    onClaimEnded(message) {
+      backToName();
+      toast(message);
+    },
+    onNotice(message) {
+      toast(message, true);
+    },
   });
+
+  // --- Ya hay alguien con ese nombre ---
+
+  let claimName = '';
+  let claimWaiting = false;
+
+  function showClaim(waiting: boolean) {
+    claimWaiting = waiting;
+    $('claim-btn').classList.toggle('hidden', waiting);
+    $('claim-wait').classList.toggle('hidden', !waiting);
+    $('claim-back').textContent = waiting ? 'Cancelar' : 'Cambiar nombre';
+    show('claim');
+  }
+
+  function backToName() {
+    joinName.value = claimName;
+    show('join');
+    joinName.select();
+  }
+
+  $('claim-btn').addEventListener('click', () => client.claim(claimName));
+  $('claim-back').addEventListener('click', () => {
+    if (claimWaiting) client.cancelClaim();
+    backToName();
+  });
+
+  // --- Solicitudes para quien arma la partida ---
+
+  const claimRequest = $('claim-request');
+
+  function renderClaimRequest(v: RoomView) {
+    const claim = v.hostId === v.you ? v.claims[0] : undefined;
+    claimRequest.classList.toggle('hidden', !claim);
+    if (!claim) return;
+    claimRequest.dataset.claim = claim.id;
+    const name = playerName(claim.playerId);
+    const playerHere = v.players.find((p) => p.id === claim.playerId)?.connected;
+    $('claim-request-title').textContent = `Alguien quiere entrar como ${name}`;
+    $('claim-request-detail').textContent = playerHere
+      ? `Acepta solo si es ${name} desde otro celular. El celular que tiene ahora queda fuera.`
+      : `Acepta solo si es ${name} desde otro celular.`;
+  }
+
+  function answerClaim(allow: boolean) {
+    const claimId = claimRequest.dataset.claim;
+    if (!claimId) return;
+    claimRequest.classList.add('hidden');
+    client.send({ type: 'claimAnswer', claimId, allow });
+  }
+
+  $('claim-allow').addEventListener('click', () => answerClaim(true));
+  $('claim-deny').addEventListener('click', () => answerClaim(false));
 
   // --- Entrar ---
 

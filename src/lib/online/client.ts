@@ -44,10 +44,18 @@ export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting' | 'closed'
 
 export interface RoomClientEvents {
   onView: (view: RoomView) => void;
-  onError: (message: string, fatal: boolean) => void;
+  onError: (message: string, fatal: boolean, extra?: { title?: string; rejoin?: boolean }) => void;
   onStatus: (status: ConnectionStatus) => void;
   /** El servidor pidió nombre (no hay token o no sirvió). */
   onNeedName: () => void;
+  /** Ya hay alguien con ese nombre: "Soy yo" o cambiar de nombre. */
+  onNameTaken: (name: string) => void;
+  /** "Soy yo" esperando a quien arma la partida. */
+  onClaimPending: (name: string, hostName: string) => void;
+  /** "Soy yo" terminó sin entrar. */
+  onClaimEnded: (message: string) => void;
+  /** Aviso para todos (no es un error). */
+  onNotice: (message: string) => void;
 }
 
 export class RoomClient {
@@ -58,6 +66,8 @@ export class RoomClient {
   private stopped = false;
   private joined = false;
   private pendingName: string | null = null;
+  /** Nombre del lugar pedido con "Soy yo", para volver a pedirlo si se corta la conexión. */
+  private claimName: string | null = null;
 
   constructor(
     private readonly code: string,
@@ -76,6 +86,7 @@ export class RoomClient {
       this.events.onStatus('open');
       const token = savedToken(this.code);
       if (token) this.send({ type: 'join', name: this.pendingName ?? '', token });
+      else if (this.claimName) this.send({ type: 'claim', name: this.claimName });
       else if (this.pendingName) this.send({ type: 'join', name: this.pendingName });
       else this.events.onNeedName();
       window.clearInterval(this.pingTimer);
@@ -92,7 +103,17 @@ export class RoomClient {
       }
       if (message.type === 'joined') {
         this.joined = true;
+        this.claimName = null;
         saveToken(this.code, message.token);
+      } else if (message.type === 'nameTaken') {
+        this.events.onNameTaken(message.name);
+      } else if (message.type === 'claimPending') {
+        this.events.onClaimPending(message.name, message.hostName);
+      } else if (message.type === 'claimEnded') {
+        this.claimName = null;
+        this.events.onClaimEnded(message.message);
+      } else if (message.type === 'notice') {
+        this.events.onNotice(message.message);
       } else if (message.type === 'state') {
         this.events.onView(message.view);
       } else if (message.type === 'error') {
@@ -102,7 +123,7 @@ export class RoomClient {
         }
         // Un token viejo que ya no sirve: pedir nombre otra vez.
         if (!this.joined && !message.fatal) this.events.onNeedName();
-        this.events.onError(message.message, !!message.fatal);
+        this.events.onError(message.message, !!message.fatal, { title: message.title, rejoin: message.rejoin });
       }
     });
 
@@ -132,6 +153,17 @@ export class RoomClient {
     this.pendingName = name;
     saveName(name);
     this.send({ type: 'join', name });
+  }
+
+  /** "Soy yo": pedir el lugar de quien ya tiene ese nombre en la sala. */
+  claim(name: string): void {
+    this.claimName = name;
+    this.send({ type: 'claim', name });
+  }
+
+  cancelClaim(): void {
+    this.claimName = null;
+    this.send({ type: 'claimCancel' });
   }
 
   send(message: ClientMessage): void {

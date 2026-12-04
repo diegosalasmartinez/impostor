@@ -145,7 +145,11 @@ import Wordmark from '../components/Wordmark.astro';
     joinBtn.disabled = true;
     try {
       const response = await fetch(`/api/rooms/${code}`);
-      const data = (await response.json()) as { exists?: boolean };
+      const data = (await response.json()) as { exists?: boolean; error?: string };
+      if (data.error) {
+        showError(data.error);
+        return;
+      }
       if (!data.exists) {
         showError(`No hay ninguna sala ${code}. Revisa el código.`);
         return;
