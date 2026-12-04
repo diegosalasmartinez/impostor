@@ -1,5 +1,8 @@
+import { getCategoryNames } from '../data/words';
+import { loadPlayed, rememberPlayed } from './played';
 import {
   MIN_PLAYERS,
+  addPlayed,
   awardRound,
   clampImpostors,
   maxImpostors,
@@ -52,6 +55,22 @@ export interface SavedSetup {
   players: string[];
   categories: string[];
   impostors?: number;
+  /** Las categorías que existían al guardar: las que se agreguen después aparecen marcadas. */
+  known?: string[];
+}
+
+/** Las categorías que había antes de guardar `known` (partidas guardadas hasta v1.0.0). */
+const CATEGORIES_V1 = [
+  'Objetos cotidianos', 'Lugares', 'Profesiones y roles', 'Comida y bebidas', 'Animales', 'Acciones',
+  'Sentimientos y emociones', 'Videojuegos', 'Películas', 'Series', 'Celebridades y actores', 'Países',
+  'Marcas y empresas', 'Historia',
+];
+
+/** Las categorías a marcar según lo guardado: las elegidas más las que son nuevas desde entonces. */
+export function restoreCategories(setup: SavedSetup, all: string[]): string[] {
+  const known = new Set(setup.known ?? CATEGORIES_V1);
+  const chosen = all.filter((c) => setup.categories.includes(c) || !known.has(c));
+  return chosen.length > 0 ? chosen : all;
 }
 
 const GAME_STATE_KEY = 'impostor_game_state';
@@ -76,7 +95,9 @@ function writeJson(key: string, value: unknown): void {
 
 /** Arma una ronda nueva: palabra, impostores, orden de revelacion y quien empieza. */
 function dealRound(scores: PlayerScore[], selectedCategories: string[], usedWords: string[], impostorCount: number) {
-  const { category, word } = pickWord(selectedCategories, usedWords);
+  // Evita las palabras de esta partida y las de partidas anteriores en este celular.
+  const { category, word } = pickWord(selectedCategories, addPlayed(loadPlayed(), usedWords));
+  rememberPlayed(word);
   const impostorIds = pickImpostors(scores.map((s) => s.id), impostorCount);
 
   const players: Player[] = shuffleArray(
@@ -120,7 +141,7 @@ export function createGame(playerNames: string[], selectedCategories: string[] =
   };
 
   saveGameState(gameState);
-  saveSetup({ players: playerNames, categories: selectedCategories, impostors: count });
+  saveSetup({ players: playerNames, categories: selectedCategories, impostors: count, known: getCategoryNames() });
   return gameState;
 }
 

@@ -72,7 +72,8 @@ export interface RoomView {
 export type ClientMessage =
   | { type: 'join'; name: string; token?: string }
   | { type: 'settings'; categories: string[]; impostorCount: number }
-  | { type: 'start' }
+  /** `played`: palabras que ya jugó este celular, para no repetirlas en esta sala. */
+  | { type: 'start'; played?: string[] }
   | { type: 'ready' }
   | { type: 'toVoting' }
   | { type: 'vote'; target: string }

@@ -15,7 +15,8 @@ const HOST_GRACE_MS = 20_000;
  */
 const IDLE_TTL_MS = 15 * 60 * 1000;
 const EXPIRED_MESSAGE = 'La sala se cerró porque nadie jugó en 15 minutos. Creen una nueva para seguir.';
-const MAX_MESSAGE_BYTES = 4096;
+/** Alcanza para el historial de palabras que manda quien empieza la partida. */
+const MAX_MESSAGE_BYTES = 16_384;
 
 interface Attachment {
   playerId: string | null;
@@ -107,7 +108,7 @@ export class Room extends DurableObject {
         result = logic.updateSettings(room, by, message.categories, message.impostorCount);
         break;
       case 'start':
-        result = logic.start(room, by);
+        result = logic.start(room, by, message.played);
         break;
       case 'ready':
         result = logic.markReady(room, by, connected);

@@ -157,6 +157,7 @@ const categories = getCategoryNames();
     clearGameState,
     loadGameState,
     loadSetup,
+    restoreCategories,
     clampImpostors,
     maxImpostors,
     MIN_PLAYERS,
@@ -352,10 +353,8 @@ const categories = getCategoryNames();
   if (savedSetup) {
     players = [...savedSetup.players];
     wantedImpostors = savedSetup.impostors ?? 1;
-    const known = Array.from(categoryCheckboxes).some((cb) => savedSetup.categories.includes(cb.value));
-    if (known) {
-      categoryCheckboxes.forEach((cb) => (cb.checked = savedSetup.categories.includes(cb.value)));
-    }
+    const chosen = restoreCategories(savedSetup, Array.from(categoryCheckboxes, (cb) => cb.value));
+    categoryCheckboxes.forEach((cb) => (cb.checked = chosen.includes(cb.value)));
   }
   renderPlayers();
   renderCategoriesSummary();

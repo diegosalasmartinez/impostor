@@ -27,6 +27,7 @@ Todos reciben la misma palabra secreta menos el impostor, que solo sabe la categ
 - **Ganan los jugadores** si expulsan al impostor.
 - **Gana el impostor** si expulsan a un inocente.
 - Cada ronda trae una palabra nueva y un impostor al azar. Al terminar, el ranking muestra quién ganó más rondas.
+- Hay 26 categorías para elegir. Cada celular recuerda las palabras que ya salieron, así que las partidas siguientes no las repiten hasta agotar las categorías elegidas.
 
 Se juega desde 3 personas, sin límite. Por defecto hay 1 impostor y pueden poner más, siempre que queden al menos 2 jugadores que sepan la palabra. Con varios impostores se sigue votando hasta atraparlos a todos; si expulsan a un inocente, ganan los impostores.
 

@@ -278,6 +278,7 @@ const categories = getCategoryNames();
   import { isRoomCode, normalizeCode, type PlayerView, type RoomView } from '../lib/online/protocol';
   import { MIN_PLAYERS, clampImpostors, listNames, maxImpostors, rankScores } from '../lib/deck';
   import { escapeHtml, initial } from '../lib/html';
+  import { loadPlayed, rememberPlayed } from '../lib/played';
   import { tone } from '../lib/tones';
 
   const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -492,7 +493,7 @@ const categories = getCategoryNames();
     const btn = (event.target as HTMLElement).closest<HTMLElement>('[data-remove]');
     if (btn) client.send({ type: 'remove', playerId: btn.dataset.remove! });
   });
-  $('start-btn').addEventListener('click', () => client.send({ type: 'start' }));
+  $('start-btn').addEventListener('click', () => client.send({ type: 'start', played: loadPlayed().slice(-300) }));
 
   // Categorias: se mandan al cerrar la hoja.
   $('select-all').addEventListener('click', () => categoryCheckboxes.forEach((cb) => (cb.checked = true)));
@@ -712,6 +713,7 @@ const categories = getCategoryNames();
 
   function renderResults(v: RoomView) {
     const results = v.results!;
+    rememberPlayed(results.word);
     const impostors = results.impostorIds.map(playerName);
     const many = impostors.length > 1;
     const names = listNames(impostors);

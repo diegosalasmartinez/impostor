@@ -12,6 +12,7 @@ import {
   pickWord,
   randomItem,
   shuffleArray,
+  addPlayed,
 } from '../deck';
 import { MAX_NAME, MAX_ROOM_PLAYERS, type BallotView, type OnlinePhase, type RoomView } from './protocol';
 
@@ -146,7 +147,7 @@ function dealRound(room: Room): void {
   const { category, word } = pickWord(room.settings.categories, room.usedWords);
   room.category = category;
   room.word = word;
-  room.usedWords.push(word);
+  room.usedWords = addPlayed(room.usedWords, [word]);
   room.impostorIds = pickImpostors(ids, room.settings.impostorCount);
   const shuffled = shuffleArray(ids);
   const start = shuffled.indexOf(randomItem(shuffled));
@@ -161,10 +162,12 @@ function dealRound(room: Room): void {
   room.phase = 'reveal';
 }
 
-export function start(room: Room, by: string): Result {
+/** `played`: palabras que ya jugó el celular de quien arma la partida (se ignora lo que no sea del mazo). */
+export function start(room: Room, by: string, played: unknown = []): Result {
   if (!isHost(room, by)) return { error: 'Solo quien arma la partida puede empezar.' };
   if (room.phase !== 'lobby') return { error: 'La partida ya empezó.' };
   if (room.players.length < MIN_PLAYERS) return { error: `Hacen falta al menos ${MIN_PLAYERS} jugadores.` };
+  room.usedWords = addPlayed(played, room.usedWords);
   room.settings.impostorCount = clampImpostors(room.settings.impostorCount, room.players.length);
   dealRound(room);
 }
@@ -282,7 +285,7 @@ export function playAgain(room: Room, by: string): Result {
     player.ready = false;
   }
   room.round = 0;
-  room.usedWords = [];
+  // usedWords se queda: "Jugar otra vez" no repite las palabras de la partida anterior.
   room.phase = 'lobby';
 }
 

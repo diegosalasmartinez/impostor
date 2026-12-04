@@ -73,7 +73,8 @@ pnpm deploy    # Build + wrangler deploy (needs the owner's OK)
 - Last players and categories are remembered (`impostor_setup` in localStorage)
 - Reveal screen looks identical for impostor and players (only text changes) so onlookers can't tell
 - Random discussion starter + turn order; short suspense countdown before results
-- Words don't repeat within a game (`usedWords`)
+- Words don't repeat within a game (`usedWords`) nor across games on the same phone: `src/lib/played.ts` keeps the last 60% of the deck in localStorage (`impostor_played_words`); online, the host's phone sends its history on start and every phone remembers the word at results. When every word in the chosen categories was played, the oldest comes back
+- Saved setup stores the categories that existed (`known`), so categories added later start checked
 - Any user text inserted via `innerHTML` must go through `escapeHtml` (`src/lib/html.ts`)
 - `pnpm images` regenerates `og-image.png` / `apple-touch-icon.png` from the SVGs in `public/`
 
