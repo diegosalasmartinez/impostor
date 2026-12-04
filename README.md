@@ -1,121 +1,75 @@
+<div align="center">
+
+<img src="public/favicon.svg" width="72" alt="">
+
 # Impostor
 
-Un juego de palabras para grupos donde debes encontrar al impostor entre tus amigos.
+**¿Quién no sabe la palabra?**<br>
+Un juego de palabras para jugar en persona con amigos, en español.
 
-## Que es Impostor?
+### [Jugar en impostor.diegosalas.dev](https://impostor.diegosalas.dev)
 
-Impostor es un juego de deduccion social diseñado para jugarse en persona con un grupo de amigos (3-10 jugadores). Es perfecto para fiestas, reuniones familiares o cualquier momento donde quieras un juego rapido y divertido que no requiera materiales fisicos, solo un dispositivo con navegador.
+</div>
 
-El concepto es simple: todos los jugadores reciben la misma palabra secreta, excepto uno - **el impostor** - quien solo conoce la categoria pero no la palabra exacta. A traves de rondas de discusion donde cada jugador dice palabras relacionadas, el grupo debe descubrir quien es el impostor, mientras el impostor intenta pasar desapercibido.
+<table>
+  <tr>
+    <td align="center"><img src=".github/screenshots/inicio.png" width="200" alt="Inicio con los jugadores y la cantidad de impostores"><br><sub>Agregan jugadores</sub></td>
+    <td align="center"><img src=".github/screenshots/carta.png" width="200" alt="Carta con la categoría y la palabra secreta"><br><sub>Cada uno ve su carta</sub></td>
+    <td align="center"><img src=".github/screenshots/sala.png" width="200" alt="Sala online con código y QR"><br><sub>O juegan online con QR</sub></td>
+    <td align="center"><img src=".github/screenshots/resultados.png" width="200" alt="Resultados con votos y puntaje"><br><sub>Votan y ven quién era</sub></td>
+  </tr>
+</table>
 
-## Por que existe este juego?
+## Cómo se juega
 
-Este proyecto nacio de la necesidad de tener un juego de grupo accesible que:
+Todos reciben la misma palabra secreta menos el impostor, que solo sabe la categoría. Por turnos, cada uno dice una pista en voz alta. Los jugadores quieren mostrar que conocen la palabra sin regalársela al impostor; el impostor escucha e intenta pasar desapercibido. Después votan a quién expulsar.
 
-- **No requiere materiales**: Solo necesitas un telefono o tablet
-- **Es facil de explicar**: Las reglas se aprenden en 1 minuto
-- **Funciona offline**: Una vez cargada la pagina, no necesita internet
-- **Es inclusivo**: Cualquier edad puede jugar, las palabras son simples
-- **Crea momentos divertidos**: Las acusaciones y defensas generan risas
+- **Ganan los jugadores** si expulsan al impostor.
+- **Gana el impostor** si expulsan a un inocente.
+- Cada ronda trae una palabra nueva y un impostor al azar. Al terminar, el ranking muestra quién ganó más rondas.
 
-## Como jugar
+Se juega desde 3 personas, sin límite. Por defecto hay 1 impostor y pueden poner más, siempre que queden al menos 2 jugadores que sepan la palabra. Con varios impostores se sigue votando hasta atraparlos a todos; si expulsan a un inocente, ganan los impostores.
 
-### Preparacion
+### Dos formas de jugar
 
-1. Abre la pagina en un dispositivo
-2. Agrega los nombres de todos los jugadores (minimo 3, maximo 10)
-3. Presiona "Iniciar Juego"
+**Con un solo celular.** Se pasan el celular y cada uno mira su carta a solas. No necesita cuenta, y recuerda los jugadores y las categorías de la última partida.
 
-### Fase de Palabras
-
-1. El dispositivo se pasa de jugador en jugador
-2. Cada jugador presiona "Ver mi palabra" cuando solo el puede ver la pantalla
-3. Los jugadores normales ven la **categoria** y la **palabra secreta**
-4. El impostor solo ve la **categoria** (no la palabra)
-5. Cada jugador confirma que vio su palabra y pasa al siguiente
-
-### Fase de Discusion
-
-1. Por turnos, cada jugador dice **una palabra relacionada** con la palabra secreta
-2. El objetivo de los jugadores normales: dar pistas que demuestren que conocen la palabra, sin ser tan obvios que el impostor la adivine
-3. El objetivo del impostor: escuchar las pistas y decir algo que suene relacionado sin delatarse
-
-**Ejemplo:**
-- Categoria: Animales
-- Palabra: Perro
-- Jugador 1: "Mascota" (buena pista)
-- Jugador 2: "Ladra" (un poco obvio)
-- Impostor: "Cuatro patas" (intenta adivinar basandose en las pistas)
-
-### Fase de Votacion
-
-1. El grupo discute quien creen que es el impostor
-2. El host (quien tiene el dispositivo) selecciona al jugador que el grupo decidio expulsar
-3. Se revela si el expulsado era el impostor o no
-
-### Resultado
-
-- **Ganan los jugadores**: Si expulsan al impostor
-- **Gana el impostor**: Si expulsan a un jugador inocente
-
-### Multiples Rondas
-
-El juego esta diseñado para jugarse en multiples rondas con los mismos jugadores. Despues de cada ronda:
-
-- Se muestra quien fue expulsado y quien era el impostor real
-- Se muestra la palabra que era
-- Se actualiza el **marcador** con las victorias de cada jugador
-- Puedes presionar "Siguiente Ronda" para jugar otra vez con una nueva palabra y un nuevo impostor aleatorio
-
-## Estrategias
-
-### Para jugadores normales:
-- Da pistas que muestren que conoces la palabra, pero no tan obvias
-- Si dices algo muy especifico ("tiene cuatro ruedas" para "Carro"), el impostor podria adivinarlo
-- Observa las reacciones de los demas cuando dan sus pistas
-
-### Para el impostor:
-- Escucha atentamente las primeras pistas para deducir la palabra
-- Da pistas vagas pero que suenen relacionadas con la categoria
-- Si crees que adivinaste la palabra, da una pista mas especifica para no parecer sospechoso
-- Acusa a otros para desviar la atencion
-
-## Tecnologias
-
-- [Astro](https://astro.build/) - Framework web
-- [Tailwind CSS](https://tailwindcss.com/) - Estilos
-- TypeScript - Logica del juego
-- localStorage - Persistencia del estado del juego
+**Online, cada uno con su celular.** Alguien crea una sala y los demás entran con el QR o el código de 5 letras. Cada celular muestra solo su carta, la votación es secreta y se revela cuando votaron todos. Si hay empate, se vuelve a votar entre los empatados. Una sala se cierra sola si nadie juega en 15 minutos.
 
 ## Desarrollo
 
+Necesitas Node 24 o más nuevo y pnpm.
+
 ```bash
-# Instalar dependencias
 pnpm install
-
-# Iniciar servidor de desarrollo
-pnpm dev
-
-# Construir para produccion
-pnpm build
-
-# Previsualizar build de produccion
-pnpm preview
+pnpm dev          # solo el sitio, en http://localhost:4321
+pnpm dev:online   # sitio y salas online, en http://localhost:8787
+pnpm check        # revisa los tipos
+pnpm build        # revisa los tipos y compila
 ```
 
-## Estructura del Proyecto
+El sitio es estático (Astro). Las salas online corren en un Worker de Cloudflare con un Durable Object por sala.
+
+### Publicar
+
+```bash
+pnpm deploy
+```
+
+Compila y publica el Worker en `impostor.diegosalas.dev`. Hacer push a `main` no publica nada.
+
+### Estructura
 
 ```
 src/
-├── data/
-│   └── words.ts        # Categorias y palabras en español
-├── lib/
-│   └── gameState.ts    # Logica del juego y estado
-├── layouts/
-│   └── Layout.astro    # Layout principal
-├── pages/
-│   ├── index.astro     # Pagina de inicio (agregar jugadores)
-│   └── game.astro      # Pagina del juego (todas las fases)
-└── styles/
-    └── global.css      # Estilos globales con Tailwind
+├── data/words.ts        Categorías y palabras
+├── lib/deck.ts          Reglas compartidas: palabra, impostores, puntaje, ranking
+├── lib/gameState.ts     Partida con un solo celular (se guarda en localStorage)
+├── lib/online/          Partida online: mensajes, reglas de la sala y conexión
+└── pages/               Inicio, partida, /online y /sala/CODIGO
+worker/
+├── index.ts             Rutas: /api/rooms, WebSocket de cada sala y archivos estáticos
+└── room.ts              Durable Object de cada sala
 ```
+
+Hecho con [Astro](https://astro.build), [Tailwind CSS](https://tailwindcss.com) y [Cloudflare Workers](https://developers.cloudflare.com/workers/).
