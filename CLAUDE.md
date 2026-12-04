@@ -62,7 +62,7 @@ pnpm deploy    # Build + wrangler deploy (needs the owner's OK)
 - The Durable Object sends each phone its own view (`viewFor`); the secret word only goes to non-impostors in the round.
 - Clues are said out loud; the app shows turn order. Voting is secret and simultaneous, revealed when all connected voters voted. A tie re-votes among the tied; a second tie is decided by luck.
 - Same multi-impostor rule as offline. Reconnect with the token in localStorage, or by typing the same name if that player is disconnected. Late joiners play from the next round.
-- Host disconnected for 20 s hands over to the first connected player. Rooms expire after 12 h idle.
+- Host disconnected for 20 s hands over to the first connected player. A room closes and is deleted after 15 min without a play (joining, reconnecting or disconnecting does not count); phones see "La sala se cerró…".
 
 ## Current State
 

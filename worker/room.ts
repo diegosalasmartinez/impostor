@@ -9,8 +9,12 @@ import type { ClientMessage, ServerMessage } from '../src/lib/online/protocol';
 
 /** Cuánto esperar a quien arma la partida antes de pasarle el mando a otro. */
 const HOST_GRACE_MS = 20_000;
-/** Una sala sin actividad se borra sola. */
-const IDLE_TTL_MS = 12 * 60 * 60 * 1000;
+/**
+ * Una sala donde nadie hace una jugada en este tiempo se cierra y se borra.
+ * Conectarse o desconectarse no cuenta como jugada.
+ */
+const IDLE_TTL_MS = 15 * 60 * 1000;
+const EXPIRED_MESSAGE = 'La sala se cerró porque nadie jugó en 15 minutos. Creen una nueva para seguir.';
 const MAX_MESSAGE_BYTES = 4096;
 
 interface Attachment {
@@ -75,6 +79,7 @@ export class Room extends DurableObject {
     const attachment = ws.deserializeAttachment() as Attachment;
 
     if (message.type === 'join') {
+      const playersBefore = room.players.length;
       const result = logic.join(room, message.name, message.token, this.connected(ws), () => crypto.randomUUID());
       if ('error' in result) {
         this.send(ws, { type: 'error', message: result.error });
@@ -84,7 +89,8 @@ export class Room extends DurableObject {
       this.send(ws, { type: 'joined', playerId: result.player.id, token: result.player.token });
       // Volvió alguien: puede destrabar la revelación o la votación, o recuperar el mando.
       logic.advance(room, this.connected());
-      await this.commit();
+      // Volver a conectarse no es una jugada; que entre alguien nuevo, sí.
+      await this.commit(undefined, room.players.length > playersBefore);
       return;
     }
 
@@ -157,19 +163,22 @@ export class Room extends DurableObject {
     if (this.room.hostId && !connected.has(this.room.hostId)) {
       await this.ctx.storage.setAlarm(Date.now() + HOST_GRACE_MS);
     }
-    await this.commit(ws);
+    await this.commit(ws, false);
   }
 
   async alarm(): Promise<void> {
     if (!this.room) return;
     const lastActivity = (await this.ctx.storage.get<number>('lastActivity')) ?? this.room.createdAt;
     if (Date.now() - lastActivity >= IDLE_TTL_MS) {
-      for (const socket of this.ctx.getWebSockets()) socket.close(4410, 'expired');
+      for (const socket of this.ctx.getWebSockets()) {
+        this.send(socket, { type: 'error', message: EXPIRED_MESSAGE, fatal: true });
+        socket.close(4410, 'expired');
+      }
       await this.ctx.storage.deleteAll();
       this.room = null;
       return;
     }
-    if (logic.transferHostIfGone(this.room, this.connected())) await this.commit();
+    if (logic.transferHostIfGone(this.room, this.connected())) await this.commit(undefined, false);
     await this.ctx.storage.setAlarm(lastActivity + IDLE_TTL_MS);
   }
 
@@ -195,16 +204,17 @@ export class Room extends DurableObject {
     }
   }
 
-  private async save(): Promise<void> {
+  /** `played`: fue una jugada (cuenta para no cerrar la sala por inactividad). */
+  private async save(played = true): Promise<void> {
     const now = Date.now();
-    await this.ctx.storage.put({ room: this.room, lastActivity: now });
+    await this.ctx.storage.put(played ? { room: this.room, lastActivity: now } : { room: this.room });
     const alarm = await this.ctx.storage.getAlarm();
     if (alarm === null) await this.ctx.storage.setAlarm(now + IDLE_TTL_MS);
   }
 
   /** Guarda y manda a cada celular su vista. */
-  private async commit(closing?: WebSocket): Promise<void> {
-    await this.save();
+  private async commit(closing?: WebSocket, played = true): Promise<void> {
+    await this.save(played);
     const room = this.room;
     if (!room) return;
     const connected = this.connected(closing);
