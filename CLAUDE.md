@@ -6,7 +6,7 @@
 
 ## Tech Stack
 
-- **Hosting**: one Cloudflare Worker (`worker/`) serves the static build (`dist/`) and the online rooms (Durable Objects, `wrangler.jsonc`)
+- **Hosting**: one Cloudflare Worker (`worker/`) serves the static build (`dist/`) and the online rooms (Durable Objects, `wrangler.jsonc`) at https://impostor.diegosalas.dev. Production changes go live with `pnpm deploy`, not with a push. The old Pages project (impostor-6n5.pages.dev) still builds `main`, and that build only redirects everything to the new domain (`scripts/pages-redirect.mjs`).
 - **Framework**: Astro
 - **Styling**: Tailwind CSS 4 with design tokens in `src/styles/global.css` (dark + light themes)
 - **Language**: TypeScript

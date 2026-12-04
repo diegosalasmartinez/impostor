@@ -3,6 +3,9 @@
   "name": "impostor",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-18",
+  // Dominio propio: Cloudflare crea el DNS y el certificado al publicar.
+  "routes": [{ "pattern": "impostor.diegosalas.dev", "custom_domain": true }],
+  "workers_dev": false,
   // El sitio estático lo sirve Cloudflare directo; el Worker solo atiende la API y /sala/*.
   "assets": {
     "directory": "./dist",

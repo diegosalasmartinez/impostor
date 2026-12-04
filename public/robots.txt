@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://impostor-6n5.pages.dev/sitemap-index.xml
+Sitemap: https://impostor.diegosalas.dev/sitemap-index.xml
