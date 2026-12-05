@@ -9,6 +9,8 @@ Un juego de palabras para jugar en persona con amigos, en español.
 
 ### [Jugar en impostor.diegosalas.dev](https://impostor.diegosalas.dev)
 
+<sub>[English below](#english)</sub>
+
 </div>
 
 <table>
@@ -59,6 +61,8 @@ pnpm deploy
 
 Compila y publica el Worker en `impostor.diegosalas.dev`. Hacer push a `main` no publica nada.
 
+Para publicarlo en tu propia cuenta de Cloudflare, cambia el dominio de `routes` en `wrangler.jsonc` por uno tuyo, o borra `routes` y pon `"workers_dev": true` para usar una dirección `*.workers.dev`.
+
 ### Estructura
 
 ```
@@ -74,3 +78,27 @@ worker/
 ```
 
 Hecho con [Astro](https://astro.build), [Tailwind CSS](https://tailwindcss.com) y [Cloudflare Workers](https://developers.cloudflare.com/workers/).
+
+## Licencia
+
+El código está bajo la [licencia MIT](LICENSE). Las palabras, los íconos y las imágenes son propios del proyecto y van con la misma licencia. La fuente [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) es de Mathieu Triay, se instala con npm y tiene su propia licencia, la SIL Open Font License 1.1.
+
+---
+
+## English
+
+**Impostor** is a party word game in Spanish for 3 or more people in the same room. **[Play at impostor.diegosalas.dev](https://impostor.diegosalas.dev)**.
+
+Everyone gets the same secret word except the impostor, who only sees the category. Taking turns, each player says one clue out loud: enough to show they know the word, not enough to give it away. Then everyone votes on who to kick out. The players win if they catch the impostor; the impostor wins if an innocent player is voted out.
+
+You can play by passing one phone around, or online with one phone each: someone creates a room and the others join with a QR code or a 5-letter code. Words and the interface are in Spanish only.
+
+Run it locally (Node 24 or newer, pnpm):
+
+```bash
+pnpm install
+pnpm dev          # site only, http://localhost:4321
+pnpm dev:online   # site and online rooms, http://localhost:8787
+```
+
+The site is static (Astro). Online rooms run on a Cloudflare Worker with one Durable Object per room. Code under the [MIT License](LICENSE).
