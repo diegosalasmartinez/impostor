@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { wordCategories } from '../../data/words';
 import {
   CLAIM_COOLDOWN_MS,
   advance,
@@ -19,6 +20,7 @@ import {
   viewFor,
   vote,
 } from './logic';
+import { MAX_NAME, MAX_ROOM_PLAYERS } from './protocol';
 
 beforeEach(() => {
   vi.spyOn(Math, 'random').mockReturnValue(0.75);
@@ -84,6 +86,30 @@ function voting(impostorCount = 1) {
   return { ...game, cast, tie, catchBeto };
 }
 
+describe('Entrada a la sala', () => {
+  it('rechaza nombres vacíos o de solo espacios', () => {
+    const { room, makeId } = lobby();
+    expect(join(room, '', undefined, makeId)).toHaveProperty('error');
+    expect(join(room, '   ', undefined, makeId)).toHaveProperty('error');
+    expect(room.players).toHaveLength(4);
+  });
+
+  it('junta los espacios antes de recortar el nombre', () => {
+    const { addPlayer } = lobby();
+    const apellido = 'a'.repeat(MAX_NAME);
+    const player = addPlayer(`  Eva   ${apellido}  `);
+    expect(player.name).toBe(`Eva ${apellido}`.slice(0, MAX_NAME));
+  });
+
+  it('rechaza a otro jugador cuando la sala está llena', () => {
+    const { room, makeId, addPlayer } = lobby();
+    for (let i = room.players.length; i < MAX_ROOM_PLAYERS; i++) addPlayer(`Jugador ${i}`);
+
+    expect(join(room, 'Eva', undefined, makeId)).toHaveProperty('error');
+    expect(room.players).toHaveLength(MAX_ROOM_PLAYERS);
+  });
+});
+
 describe('Vista de cada jugador', () => {
   it.each(['reveal', 'discussion', 'voting'] as const)('oculta la palabra al impostor en %s', (phase) => {
     const { room, connected, addPlayer, beto } = round();
@@ -101,6 +127,23 @@ describe('Vista de cada jugador', () => {
         expect(view.card).toMatchObject({ category: room.category, word: id === beto ? null : room.word });
       }
     }
+  });
+
+  it('muestra en cada carta cuántos impostores hay', () => {
+    const { room, connected } = round(2);
+    for (const id of connected) {
+      expect(viewFor(room, id, connected).card?.impostorCount).toBe(2);
+    }
+  });
+
+  it.each(['lobby', 'final'] as const)('oculta los datos de la ronda en %s', (phase) => {
+    const { room, connected, ana, catchBeto } = voting();
+    catchBeto();
+    endGame(room, ana);
+    if (phase === 'lobby') playAgain(room, ana);
+
+    expect(room.phase).toBe(phase);
+    expect(viewFor(room, ana, connected)).toMatchObject({ card: null, category: null, order: [], results: null });
   });
 
   it('revela la palabra a todos en resultados, incluso a quien espera', () => {
@@ -171,9 +214,39 @@ describe('Votación', () => {
     tie();
 
     expect(room.phase).toBe('results');
-    expect(room.lastBallot?.byLuck).toBe(true);
-    expect([ana, beto]).toContain(room.lastBallot?.ejectedId);
-    expect(room.ejectedIds).toEqual([room.lastBallot?.ejectedId]);
+    expect(room.lastBallot).toMatchObject({ tiedIds: [ana, beto], byLuck: true, ejectedId: beto });
+    expect(room.ejectedIds).toEqual([beto]);
+  });
+
+  it('sortea solo entre quienes siguen empatados', () => {
+    const { room, cast, tie, ana, beto, carla, dani } = voting();
+    cast(ana, beto);
+    cast(beto, carla);
+    cast(carla, dani);
+    cast(dani, ana);
+    expect(room.tieBreak).toBe(true);
+    expect(room.candidates).toEqual([ana, beto, carla, dani]);
+
+    tie();
+    expect(room.phase).toBe('results');
+    // Con 0.75, el índice es 1 entre los dos empatados (Beto) y sería 3 entre los cuatro (Dani).
+    expect(room.lastBallot).toEqual({
+      votes: { [ana]: beto, [beto]: ana, [carla]: ana, [dani]: beto },
+      tiedIds: [ana, beto],
+      byLuck: true,
+      ejectedId: beto,
+    });
+    expect(room.ejectedIds).toEqual([beto]);
+  });
+
+  it('resuelve el desempate por mayoría sin sorteo', () => {
+    const { room, tie, catchBeto, beto } = voting();
+    tie();
+    catchBeto();
+
+    expect(room.phase).toBe('results');
+    expect(room.lastBallot).toMatchObject({ tiedIds: [], byLuck: false, ejectedId: beto });
+    expect(room.ejectedIds).toEqual([beto]);
   });
 
   it('impide votar por uno mismo', () => {
@@ -222,6 +295,22 @@ describe('Votación', () => {
     expect(room.votes).toEqual({});
   });
 
+  it('vuelve a desempatar tras atrapar al primer impostor', () => {
+    const { room, tie, catchBeto, cast, ana, beto, carla, dani } = voting(2);
+    tie();
+    catchBeto();
+    cast(ana, carla);
+    cast(carla, dani);
+    cast(dani, ana);
+
+    expect(room.phase).toBe('voting');
+    expect(room.ejectedIds).toEqual([beto]);
+    expect(room.tieBreak).toBe(true);
+    expect(room.candidates).toEqual([ana, carla, dani]);
+    expect(room.votes).toEqual({});
+    expect(room.lastBallot).toMatchObject({ tiedIds: [ana, carla, dani], byLuck: false, ejectedId: null });
+  });
+
   it('ganan ambos impostores si después expulsan a un inocente', () => {
     const { room, catchBeto, cast, ana, carla, dani } = voting(2);
     catchBeto();
@@ -258,6 +347,38 @@ describe('Reconexión y «Soy yo»', () => {
     expect(room.players).toHaveLength(4);
   });
 
+  it('recupera su lugar y su carta al volver en plena votación', () => {
+    const { room, connected, makeId, carla } = voting();
+    const player = room.players[2];
+    const token = player.token;
+    const card = viewFor(room, carla, connected).card;
+    expect(card?.word).toBe(room.word);
+    connected.delete(carla);
+    advance(room, connected);
+
+    const result = join(room, '', token, makeId);
+    expect('player' in result && result.player).toBe(player);
+    expect(player).toMatchObject({ id: carla, waiting: false });
+    expect(room.players).toHaveLength(4);
+    connected.add(carla);
+    advance(room, connected);
+    expect(viewFor(room, carla, connected).card).toEqual(card);
+  });
+
+  it.each(['lobby', 'voting'] as const)('da prioridad al token sobre otro nombre en %s', (phase) => {
+    const { room, makeId } = phase === 'lobby' ? lobby() : voting();
+    const player = room.players[1];
+    expect(join(room, 'Ana', player.token, makeId)).toEqual({ player });
+    expect(player.name).toBe('Beto');
+    expect(room.players).toHaveLength(4);
+  });
+
+  it.each(['lobby', 'voting'] as const)('devuelve taken con un token desconocido en %s', (phase) => {
+    const { room, makeId } = phase === 'lobby' ? lobby() : voting();
+    expect(join(room, 'Beto', 'desconocido', makeId)).toEqual({ taken: room.players[1] });
+    expect(room.players).toHaveLength(4);
+  });
+
   it('devuelve taken aunque cambien mayúsculas y espacios', () => {
     const { room, makeId } = lobby();
     expect(join(room, '  bEtO ', undefined, makeId)).toEqual({ taken: room.players[1] });
@@ -275,6 +396,37 @@ describe('Reconexión y «Soy yo»', () => {
     expect(player.token).not.toBe(oldToken);
     expect(join(room, player.name, oldToken, makeId)).toEqual({ taken: player });
     expect(join(room, '', player.token, makeId)).toEqual({ player });
+  });
+
+  it('conserva el token original al rechazar la solicitud', () => {
+    const { room, connected, makeId, ana } = lobby();
+    const player = room.players[1];
+    const token = player.token;
+    requestClaim(room, player.name, 's1', connected, 0, makeId);
+
+    expect(answerClaim(room, ana, 's1', false, 1, makeId)).toEqual({ rejected: player });
+    expect(player.token).toBe(token);
+    expect(join(room, '', token, makeId)).toEqual({ player });
+  });
+
+  it('da error al responder una solicitud inexistente', () => {
+    const { room, makeId, ana } = lobby();
+    expect(answerClaim(room, ana, 's1', true, 0, makeId)).toHaveProperty('error');
+  });
+
+  it('da error si el jugador de la solicitud ya no está', () => {
+    const { room, connected, makeId, ana, beto } = lobby();
+    requestClaim(room, 'Beto', 's1', connected, 0, makeId);
+    room.players = room.players.filter((p) => p.id !== beto);
+
+    expect(answerClaim(room, ana, 's1', true, 1, makeId)).toHaveProperty('error');
+    expect(room.claims).toEqual([]);
+  });
+
+  it('rechaza solicitudes con un nombre ajeno a la sala', () => {
+    const { room, connected, makeId } = lobby();
+    expect(requestClaim(room, 'Eva', 's1', connected, 0, makeId)).toHaveProperty('error');
+    expect(room.claims).toEqual([]);
   });
 
   it('bloquea el lugar desde el rechazo hasta cumplir el plazo', () => {
@@ -313,6 +465,41 @@ describe('Reconexión y «Soy yo»', () => {
     expect(room.claims).toEqual([]);
   });
 
+  // Comportamiento actual: sin jugadores conectados, la entrada directa se salta el bloqueo de 30 s.
+  it('entra directo tras un rechazo si todos se desconectan', () => {
+    const { room, connected, makeId, ana, beto } = lobby();
+    const player = room.players[1];
+    const oldToken = player.token;
+    requestClaim(room, 'Beto', 's1', connected, 0, makeId);
+    answerClaim(room, ana, 's1', false, 1, makeId);
+    expect(room.claimBlockedUntil[beto]).toBe(1 + CLAIM_COOLDOWN_MS);
+    connected.clear();
+
+    expect(requestClaim(room, 'Beto', 's2', connected, 2, makeId)).toEqual({ player });
+    expect(player.token).not.toBe(oldToken);
+  });
+
+  // Comportamiento actual: entrar directo no cancela la solicitud anterior. Aceptarla deja fuera a quien entró.
+  it('cambia otra vez el token al aceptar la solicitud pendiente', () => {
+    const { room, connected, makeId, ana, beto } = lobby();
+    const player = room.players[1];
+    const oldToken = player.token;
+    requestClaim(room, 'Beto', 's1', connected, 0, makeId);
+    connected.clear();
+
+    expect(requestClaim(room, 'Beto', 's2', connected, 1, makeId)).toEqual({ player });
+    const directToken = player.token;
+    expect(directToken).not.toBe(oldToken);
+    expect(room.claims).toEqual([{ id: 's1', playerId: beto }]);
+
+    connected.add(beto);
+    connected.add(ana);
+    expect(answerClaim(room, ana, 's1', true, 2, makeId)).toEqual({ allowed: player });
+    expect(player.token).not.toBe(directToken);
+    expect(join(room, 'Beto', directToken, makeId)).toEqual({ taken: player });
+    expect(room.claims).toEqual([]);
+  });
+
   it('solo el anfitrión puede responder', () => {
     const { room, connected, makeId, beto, carla } = lobby();
     requestClaim(room, 'Beto', 's1', connected, 0, makeId);
@@ -323,6 +510,13 @@ describe('Reconexión y «Soy yo»', () => {
 });
 
 describe('Cambio de anfitrión', () => {
+  it('asigna el puesto al único conectado si no hay anfitrión', () => {
+    const { room, carla } = lobby();
+    room.hostId = null;
+    expect(transferHostIfGone(room, new Set([carla]))).toBe(true);
+    expect(room.hostId).toBe(carla);
+  });
+
   it('elige al primer conectado en orden de entrada', () => {
     const { room, carla, dani } = lobby();
     expect(transferHostIfGone(room, new Set([dani, carla]))).toBe(true);
@@ -355,6 +549,39 @@ describe('Cambio de anfitrión', () => {
     expect(room.hostId).toBe(beto);
   });
 
+  // Comportamiento actual: results es la pausa entre rondas de la misma partida, así que salir
+  // solo desconecta (como en plena ronda). Si el anfitrión no vuelve, transferHostIfGone pasa el puesto.
+  it('salir en resultados conserva el lugar y el anfitrión', () => {
+    const { room, connected, ana, catchBeto } = voting();
+    catchBeto();
+    const ids = room.players.map((p) => p.id);
+    connected.delete(ana);
+    leave(room, ana, connected);
+
+    expect(room.players.map((p) => p.id)).toEqual(ids);
+    expect(room.hostId).toBe(ana);
+  });
+
+  it('al salir en la pantalla final deja el puesto y su lugar', () => {
+    const { room, connected, ana, beto, catchBeto } = voting();
+    catchBeto();
+    endGame(room, ana);
+    leave(room, ana, connected);
+
+    expect(room.hostId).toBe(beto);
+    expect(room.players.map((p) => p.id)).not.toContain(ana);
+  });
+
+  it('deja la sala sin anfitrión al salir el último jugador', () => {
+    const { room, connected } = lobby();
+    for (const id of connected) {
+      leave(room, id, connected);
+      connected.delete(id);
+    }
+    expect(room.players).toEqual([]);
+    expect(room.hostId).toBeNull();
+  });
+
   it('salir en plena ronda conserva el lugar y el anfitrión', () => {
     const { room, connected, ana } = round();
     const ids = room.players.map((p) => p.id);
@@ -366,6 +593,45 @@ describe('Cambio de anfitrión', () => {
 });
 
 describe('Rondas y permisos', () => {
+  it('solo el anfitrión puede cambiar los ajustes', () => {
+    const { room, beto } = lobby();
+    const settings = structuredClone(room.settings);
+    expect(updateSettings(room, beto, [settings.categories[0]], 2)).toHaveProperty('error');
+    expect(room.settings).toEqual(settings);
+  });
+
+  it('impide cambiar los ajustes en plena ronda', () => {
+    const { room, ana } = round();
+    const settings = structuredClone(room.settings);
+    expect(updateSettings(room, ana, [settings.categories[0]], 2)).toHaveProperty('error');
+    expect(room.settings).toEqual(settings);
+  });
+
+  it('ignora las categorías desconocidas', () => {
+    const { room, ana } = lobby();
+    const category = room.settings.categories[0];
+    updateSettings(room, ana, ['desconocida', category], 2);
+    expect(room.settings).toEqual({ categories: [category], impostorCount: 2 });
+  });
+
+  it('exige al menos una categoría válida', () => {
+    const { room, ana } = lobby();
+    const settings = structuredClone(room.settings);
+    expect(updateSettings(room, ana, ['desconocida'], 2)).toHaveProperty('error');
+    expect(room.settings).toEqual(settings);
+  });
+
+  it('recuerda solo palabras del mazo y reparte una nueva', () => {
+    const { room, ana } = lobby();
+    const { category, words } = wordCategories[0];
+    const played = words.slice(1);
+    updateSettings(room, ana, [category], 1);
+    start(room, ana, [...played, 'fuera del mazo']);
+
+    expect(room.word).toBe(words[0]);
+    expect(room.usedWords).toEqual([...played, room.word]);
+  });
+
   it('exige al menos tres jugadores para empezar', () => {
     const { room, ana, beto, carla, dani } = lobby();
     const connected = new Set([ana, beto]);
@@ -396,6 +662,15 @@ describe('Rondas y permisos', () => {
 
     markReady(room, carla, connected);
     expect(room.phase).toBe('discussion');
+  });
+
+  it('ignora el aviso de listo de quien espera', () => {
+    const { room, connected, addPlayer } = round();
+    const eva = addPlayer('Eva');
+    markReady(room, eva.id, connected);
+
+    expect(eva).toMatchObject({ waiting: true, ready: false });
+    expect(room.phase).toBe('reveal');
   });
 
   it('quien llega tarde juega desde la siguiente ronda', () => {
@@ -471,6 +746,24 @@ describe('Rondas y permisos', () => {
     expect(room.players.map((p) => p.id)).toContain(carla);
     removePlayer(room, ana, carla, connected);
     expect(room.players.map((p) => p.id)).not.toContain(carla);
+  });
+
+  it('el anfitrión no puede quitarse a sí mismo', () => {
+    const { room, connected, ana } = lobby();
+    removePlayer(room, ana, ana, connected);
+    expect(room.players.map((p) => p.id)).toContain(ana);
+    expect(room.hostId).toBe(ana);
+  });
+
+  it('al quitar a un jugador borra solo su solicitud y su bloqueo', () => {
+    const { room, connected, makeId, ana, beto, carla } = lobby();
+    requestClaim(room, 'Beto', 's1', connected, 0, makeId);
+    requestClaim(room, 'Carla', 's2', connected, 0, makeId);
+    room.claimBlockedUntil = { [beto]: 100, [carla]: 200 };
+
+    removePlayer(room, ana, beto, connected);
+    expect(room.claims).toEqual([{ id: 's2', playerId: carla }]);
+    expect(room.claimBlockedUntil).toStrictEqual({ [carla]: 200 });
   });
 
   it('ni el anfitrión puede quitar jugadores durante una ronda', () => {
