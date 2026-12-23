@@ -48,6 +48,7 @@ pnpm install
 pnpm dev          # solo el sitio, en http://localhost:4321
 pnpm dev:online   # sitio y salas online, en http://localhost:8787
 pnpm check        # revisa los tipos
+pnpm test         # corre los tests de las reglas
 pnpm build        # revisa los tipos y compila
 ```
 
@@ -99,6 +100,7 @@ Run it locally (Node 24 or newer, pnpm):
 pnpm install
 pnpm dev          # site only, http://localhost:4321
 pnpm dev:online   # site and online rooms, http://localhost:8787
+pnpm test         # rule tests
 ```
 
 The site is static (Astro). Online rooms run on a Cloudflare Worker with one Durable Object per room. Code under the [MIT License](LICENSE).
