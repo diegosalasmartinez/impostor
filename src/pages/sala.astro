@@ -622,10 +622,12 @@ const categories = getCategoryNames();
   const cardWord = $('card-word');
   const revealBtn = $<HTMLButtonElement>('reveal-btn');
 
-  // Cambiar la palabra se confirma en dos toques.
+  // Cambiar la palabra se confirma en dos toques. Si nadie confirma, la pregunta se va sola.
   function confirmedClick(btn: HTMLButtonElement, action: () => void) {
     const label = btn.textContent;
+    let timer: number | undefined;
     const reset = () => {
+      window.clearTimeout(timer);
       delete btn.dataset.armed;
       btn.textContent = label;
     };
@@ -637,6 +639,7 @@ const categories = getCategoryNames();
       }
       btn.dataset.armed = 'true';
       btn.textContent = btn.dataset.confirm ?? '¿Seguro?';
+      timer = window.setTimeout(reset, 4000);
     });
     return reset;
   }
@@ -788,9 +791,10 @@ const categories = getCategoryNames();
     }
 
     // Cada votación nueva (desempate, o seguir tras atrapar a uno) empieza sin selección.
-    const ballotKey = `${v.round}:${v.ejectedIds.length}:${voting.tieBreak}`;
+    const ballotKey = `${v.deal}:${v.ejectedIds.length}:${voting.tieBreak}`;
     if (ballotKey !== currentBallot) {
       currentBallot = ballotKey;
+      resetRepeatRound();
       selectedVote = voting.myVote;
     }
     if (!voting.candidates.includes(selectedVote ?? '') || selectedVote === v.you) selectedVote = voting.myVote;
@@ -841,7 +845,7 @@ const categories = getCategoryNames();
     renderVoting(view);
   });
   voteBtn.addEventListener('click', () => {
-    if (selectedVote) client.send({ type: 'vote', target: selectedVote });
+    if (selectedVote) client.send({ type: 'vote', target: selectedVote, deal: view?.deal });
   });
 
   // --- Suspenso ---
@@ -965,7 +969,6 @@ const categories = getCategoryNames();
       lastDeal = v.deal;
     }
     if (v.phase !== lastPhase) {
-      if (v.phase === 'voting') resetRepeatRound();
       if (v.phase === 'voting') selectedVote = null;
       lastPhase = v.phase;
     }

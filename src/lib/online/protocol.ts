@@ -85,7 +85,7 @@ export type ClientMessage =
   /** Repartir otra palabra sin sumar ronda. Todos vuelven a ver su carta. */
   | { type: 'changeWord'; deal: number }
   | { type: 'toVoting' }
-  | { type: 'vote'; target: string }
+  | { type: 'vote'; target: string; deal?: number }
   | { type: 'nextRound' }
   | { type: 'endGame' }
   | { type: 'playAgain' }

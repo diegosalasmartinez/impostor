@@ -242,9 +242,9 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   let busy = false;
   /** La persona a la que le toca ya dijo "Soy yo" con su nombre. */
   let holderReady = false;
-  /** Hasta cuándo se ignoran los toques sobre la carta tapada (performance.now()). */
+  /** Hasta cuándo se ignoran los toques después de cada paso (performance.now()). */
   let lockedUntil = 0;
-  /** Un toque de más al tapar la carta no puede avanzar hasta la carta de otra persona. */
+  /** Un toque de más no puede abrir la carta de otra persona ni tapar la propia sin haberla visto. */
   const TAP_LOCK_MS = 600;
 
   /** Tono estable de cada jugador durante toda la partida. */
@@ -343,6 +343,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     revealBtn.textContent = 'Listo, tapar carta';
     revealPrivacy.classList.add('hidden');
     revealSkipBtn.classList.remove('hidden');
+    lockedUntil = performance.now() + TAP_LOCK_MS;
     setCardShown(true);
   }
 
@@ -362,9 +363,8 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   }
 
   function onRevealAction() {
-    if (busy) return;
+    if (busy || performance.now() < lockedUntil) return;
     if (cardShown) hideCardAndPass();
-    else if (performance.now() < lockedUntil) return;
     else if (holderReady) showCard();
     else confirmHolder();
   }
@@ -537,7 +537,12 @@ import ThemeToggle from '../components/ThemeToggle.astro';
 
   const confirmLabels = new Map<HTMLButtonElement, string>();
 
+  /** Si nadie confirma, la pregunta se va sola: un toque perdido más tarde no reinicia la ronda. */
+  const CONFIRM_MS = 4000;
+  let confirmTimer: number | undefined;
+
   function resetConfirmButtons() {
+    window.clearTimeout(confirmTimer);
     for (const [btn, label] of confirmLabels) {
       btn.textContent = label;
       delete btn.dataset.armed;
@@ -552,8 +557,10 @@ import ThemeToggle from '../components/ThemeToggle.astro';
         action();
         return;
       }
+      resetConfirmButtons();
       btn.dataset.armed = 'true';
       btn.textContent = btn.dataset.confirm ?? '¿Seguro?';
+      confirmTimer = window.setTimeout(resetConfirmButtons, CONFIRM_MS);
     });
   }
 

@@ -244,8 +244,10 @@ function voters(room: Room, connected: Connected): string[] {
   return aliveIds(room).filter((id) => connected.has(id));
 }
 
-export function vote(room: Room, by: string, target: string, connected: Connected): Result {
+export function vote(room: Room, by: string, target: string, connected: Connected, deal?: unknown): Result {
   if (room.phase !== 'voting') return;
+  // Voto de un reparto anterior (quien vota estaba sin conexión cuando cambió la palabra).
+  if (deal !== undefined && deal !== room.deal) return;
   if (!aliveIds(room).includes(by)) return { error: 'No votas en esta ronda.' };
   if (target === by) return { error: 'No puedes votar por ti.' };
   if (!room.candidates.includes(target)) return { error: 'Esa persona no está en la votación.' };
