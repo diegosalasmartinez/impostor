@@ -43,6 +43,10 @@ export interface RoomView {
   code: string;
   phase: OnlinePhase;
   round: number;
+  /** Cambia cada vez que se reparten cartas: ronda nueva o palabra cambiada. */
+  deal: number;
+  /** Quién cambió la palabra de esta ronda (null si es la primera que salió). */
+  wordChangedBy: string | null;
   you: string;
   hostId: string;
   players: PlayerView[];
@@ -76,7 +80,10 @@ export type ClientMessage =
   | { type: 'settings'; categories: string[]; impostorCount: number }
   /** `played`: palabras que ya jugó este celular, para no repetirlas en esta sala. */
   | { type: 'start'; played?: string[] }
-  | { type: 'ready' }
+  /** `deal`: qué carta vio, por si la palabra cambió justo antes de que llegue el mensaje. */
+  | { type: 'ready'; deal?: number }
+  /** Repartir otra palabra sin sumar ronda. Todos vuelven a ver su carta. */
+  | { type: 'changeWord'; deal: number }
   | { type: 'toVoting' }
   | { type: 'vote'; target: string }
   | { type: 'nextRound' }

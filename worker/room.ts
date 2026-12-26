@@ -171,7 +171,10 @@ export class Room extends DurableObject {
         result = logic.start(room, by, message.played);
         break;
       case 'ready':
-        result = logic.markReady(room, by, connected);
+        result = logic.markReady(room, by, connected, message.deal);
+        break;
+      case 'changeWord':
+        result = logic.changeWord(room, by, message.deal);
         break;
       case 'toVoting':
         result = logic.toVoting(room, by);

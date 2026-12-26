@@ -40,6 +40,9 @@ export interface Room {
   createdAt: number;
   phase: OnlinePhase;
   round: number;
+  /** Cuántas veces se repartieron cartas en esta sala. */
+  deal: number;
+  wordChangedBy: string | null;
   hostId: string | null;
   players: RoomPlayer[];
   settings: { categories: string[]; impostorCount: number };
@@ -69,6 +72,8 @@ export function createRoom(code: string, now = Date.now()): Room {
     createdAt: now,
     phase: 'lobby',
     round: 0,
+    deal: 0,
+    wordChangedBy: null,
     hostId: null,
     players: [],
     settings: { categories: getCategoryNames(), impostorCount: 1 },
@@ -88,10 +93,12 @@ export function createRoom(code: string, now = Date.now()): Room {
   };
 }
 
-/** Salas guardadas antes de que existieran las solicitudes de "Soy yo". */
+/** Salas guardadas antes de que existieran "Soy yo" o cambiar la palabra. */
 export function upgradeRoom(room: Room): Room {
   room.claims ??= [];
   room.claimBlockedUntil ??= {};
+  room.deal ??= room.round;
+  room.wordChangedBy ??= null;
   return room;
 }
 
@@ -175,7 +182,8 @@ function dealRound(room: Room): void {
   room.lastBallot = null;
   room.ejectedIds = [];
   room.impostorsWon = null;
-  room.round += 1;
+  room.deal += 1;
+  room.wordChangedBy = null;
   room.phase = 'reveal';
 }
 
@@ -186,10 +194,26 @@ export function start(room: Room, by: string, played: unknown = []): Result {
   if (room.players.length < MIN_PLAYERS) return { error: `Hacen falta al menos ${MIN_PLAYERS} jugadores.` };
   room.usedWords = addPlayed(played, room.usedWords);
   room.settings.impostorCount = clampImpostors(room.settings.impostorCount, room.players.length);
+  room.round += 1;
   dealRound(room);
 }
 
-export function markReady(room: Room, by: string, connected: Connected): Result {
+/**
+ * Cambia la palabra (y los impostores) sin sumar ronda, al ver las cartas o en
+ * la votación. Solo quien arma la partida, para que un impostor no la cambie para zafar.
+ * `deal`: la carta que tenía delante. Si ya se cambió, no se cambia dos veces.
+ */
+export function changeWord(room: Room, by: string, deal: unknown): Result {
+  if (!isHost(room, by)) return { error: 'Solo quien arma la partida puede cambiar la palabra.' };
+  if (room.phase !== 'reveal' && room.phase !== 'voting') return;
+  if (deal !== room.deal) return;
+  dealRound(room);
+  room.wordChangedBy = by;
+}
+
+export function markReady(room: Room, by: string, connected: Connected, deal?: unknown): Result {
+  // Vio la carta anterior: la palabra cambió mientras llegaba el mensaje.
+  if (deal !== undefined && deal !== room.deal) return;
   const player = findPlayer(room, by);
   if (room.phase !== 'reveal' || !player || player.waiting) return;
   player.ready = true;
@@ -282,6 +306,7 @@ export function nextRound(room: Room, by: string): Result {
   if (room.phase !== 'results') return;
   if (room.players.length < MIN_PLAYERS) return { error: `Hacen falta al menos ${MIN_PLAYERS} jugadores.` };
   room.settings.impostorCount = clampImpostors(room.settings.impostorCount, room.players.length);
+  room.round += 1;
   dealRound(room);
 }
 
@@ -411,6 +436,8 @@ export function viewFor(room: Room, playerId: string, connected: Connected): Roo
     code: room.code,
     phase: room.phase,
     round: room.round,
+    deal: room.deal,
+    wordChangedBy: room.phase === 'reveal' ? room.wordChangedBy : null,
     you: playerId,
     hostId: room.hostId ?? '',
     players: room.players.map((p) => ({

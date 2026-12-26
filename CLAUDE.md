@@ -38,7 +38,7 @@ worker/
 ## Game Phases
 
 1. **Setup**: Add player names (3+) and pick impostors (1 by default, max players - 2)
-2. **Word Phase**: Pass device, each player sees their word (impostor sees only category)
+2. **Word Phase**: Pass device; the next player taps "Soy {nombre}" and then "Ver mi carta" (taps right after covering a card are ignored, so nobody opens the next card by accident). Each player sees their word (impostor sees only category)
 3. **Discussion Phase**: Players give one-word clues related to the secret word
 4. **Voting Phase**: Group discusses and votes who to expel. With several impostors they keep expelling one at a time until all impostors are out (players win) or an innocent is expelled (impostors win)
 5. **Result**: Reveal if expelled player was the impostor
@@ -61,6 +61,7 @@ pnpm deploy    # Build + wrangler deploy (needs the owner's OK)
 - One phone per player. Host creates a room (5-letter code + QR to `/sala/CODE`); the first player in is the host ("Arma la partida").
 - The Durable Object sends each phone its own view (`viewFor`); the secret word only goes to non-impostors in the round.
 - Clues are said out loud; the app shows turn order. Voting is secret and simultaneous, revealed when all connected voters voted. A tie re-votes among the tied; a second tie is decided by luck.
+- "Cambiar palabra" redeals without adding a round: only the host, while cards are being seen or during voting ("Repetir con otra palabra"). `deal` in the view identifies each deal, so phones cover the old card and late messages about it are ignored.
 - Same multi-impostor rule as offline. A phone that loses connection comes back on its own with the token in localStorage. Typing a name already in the room shows "Soy yo" or "Cambiar nombre": "Soy yo" asks the host, who lets them in or not (the phone that had that seat is closed and everyone sees a notice); after a "no" that seat cannot be asked for again for 30 s; one request per seat at a time; if nobody connected can decide, they get in directly. Late joiners play from the next round.
 - Rate limits per IP (Workers Rate Limiting, `ratelimits` in `wrangler.jsonc`): 10 rooms created and 300 lookups or connections per minute; above that the API answers 429 "Muchos intentos seguidos"
 - Host disconnected for 20 s hands over to the first connected player. A room closes and is deleted after 15 min without a play (joining, reconnecting or disconnecting does not count); phones see "La sala se cerró…".

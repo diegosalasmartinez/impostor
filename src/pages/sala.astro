@@ -148,6 +148,10 @@ const categories = getCategoryNames();
       <!-- Revelacion: cada uno ve su carta en su celular -->
       <section id="phase-reveal" class="phase hidden flex-1 flex-col" aria-labelledby="reveal-name">
         <div class="flex flex-1 flex-col px-5 pt-2">
+          <div id="word-changed-notice" class="panel mb-4 hidden p-4" role="status">
+            <p id="word-changed-title" class="text-body font-semibold"></p>
+            <p class="text-small text-muted mt-1">Todos tienen una carta nueva. Mira la tuya.</p>
+          </div>
           <p class="text-lead text-muted">Solo para</p>
           <h1 id="reveal-name" class="text-display break-words"></h1>
           <div class="grid flex-1 place-items-center py-6">
@@ -171,6 +175,7 @@ const categories = getCategoryNames();
         <div class="action-bar">
           <button id="reveal-btn" type="button" class="btn btn-primary w-full">Ver mi carta</button>
           <p id="reveal-status" class="text-small text-muted flex min-h-11 items-center justify-center text-center"></p>
+          <button id="change-word-btn" type="button" class="btn-link hidden" data-confirm="¿Seguro? Todos verán una palabra nueva">Cambiar palabra</button>
         </div>
       </section>
 
@@ -207,6 +212,7 @@ const categories = getCategoryNames();
           <button id="vote-btn" type="button" class="btn btn-primary w-full" disabled>Elige a alguien</button>
           <p id="voting-status" class="text-small text-muted flex min-h-11 items-center justify-center text-center"></p>
           <button type="button" class="btn-link" data-open="card-sheet">Ver mi carta</button>
+          <button id="repeat-round-btn" type="button" class="btn-link hidden" data-confirm="¿Seguro? Se reparte una palabra nueva">Repetir con otra palabra</button>
         </div>
       </section>
 
@@ -616,6 +622,40 @@ const categories = getCategoryNames();
   const cardWord = $('card-word');
   const revealBtn = $<HTMLButtonElement>('reveal-btn');
 
+  // Cambiar la palabra se confirma en dos toques.
+  function confirmedClick(btn: HTMLButtonElement, action: () => void) {
+    const label = btn.textContent;
+    const reset = () => {
+      delete btn.dataset.armed;
+      btn.textContent = label;
+    };
+    btn.addEventListener('click', () => {
+      if (btn.dataset.armed) {
+        reset();
+        action();
+        return;
+      }
+      btn.dataset.armed = 'true';
+      btn.textContent = btn.dataset.confirm ?? '¿Seguro?';
+    });
+    return reset;
+  }
+
+  const changeWordBtn = $<HTMLButtonElement>('change-word-btn');
+  const repeatRoundBtn = $<HTMLButtonElement>('repeat-round-btn');
+  const changeWord = () => view && client.send({ type: 'changeWord', deal: view.deal });
+  const resetChangeWord = confirmedClick(changeWordBtn, changeWord);
+  const resetRepeatRound = confirmedClick(repeatRoundBtn, changeWord);
+
+  /** Cartas nuevas: tapa la anterior y borra su texto, para que la nueva no se vea sin tocarla. */
+  function coverForNewDeal() {
+    setCardShown(false);
+    for (const id of ['card-category', 'card-label', 'card-word', 'card-hint']) $(id).textContent = '';
+    $<HTMLDialogElement>('card-sheet').close();
+    resetChangeWord();
+    resetRepeatRound();
+  }
+
   function fillCard(v: RoomView) {
     const card = v.card;
     if (!card) return;
@@ -623,6 +663,11 @@ const categories = getCategoryNames();
     const impostor = card.word === null;
     const word = impostor ? (many ? 'Eres impostor' : 'Eres el impostor') : card.word!;
     const label = impostor ? 'No tienes palabra' : 'Tu palabra';
+    $('sheet-card-category').textContent = card.category;
+    $('sheet-card-label').textContent = label;
+    $('sheet-card-word').textContent = word;
+    // La carta tapada no lleva texto: se escribe al darla vuelta.
+    if (!cardShown) return;
     $('card-category').textContent = card.category;
     $('card-label').textContent = label;
     cardWord.textContent = word;
@@ -633,16 +678,18 @@ const categories = getCategoryNames();
       : many
         ? `Da pistas que muestren que la conoces, sin regalársela a los ${card.impostorCount} impostores.`
         : 'Da pistas que muestren que la conoces, sin regalársela al impostor.';
-    $('sheet-card-category').textContent = card.category;
-    $('sheet-card-label').textContent = label;
-    $('sheet-card-word').textContent = word;
   }
 
   function setCardShown(shown: boolean) {
     cardShown = shown;
     playCard.dataset.flipped = String(shown);
     cardFront.setAttribute('aria-hidden', String(!shown));
-    if (shown) fitSecret();
+    if (shown) {
+      if (view) fillCard(view);
+      fitSecret();
+    } else {
+      resetChangeWord();
+    }
   }
 
   function fitSecret() {
@@ -657,6 +704,14 @@ const categories = getCategoryNames();
   function renderReveal(v: RoomView) {
     $('reveal-name').textContent = me()?.name ?? '';
     const ready = !!me()?.ready;
+    const changedBy = v.wordChangedBy;
+    $('word-changed-notice').classList.toggle('hidden', !changedBy || cardShown || ready);
+    $('word-changed-title').textContent = changedBy === v.you ? 'Cambiaste la palabra' : `${playerName(changedBy ?? '')} cambió la palabra`;
+    const canChange = cardShown && isHost();
+    changeWordBtn.classList.toggle('hidden', !canChange);
+    // Con la carta abierta, "Cambiar palabra" ocupa el lugar del aviso y el botón no se mueve.
+    $('reveal-status').classList.toggle('hidden', canChange && !ready);
+    $('reveal-status').classList.toggle('flex', !canChange || ready);
     const pending = v.players.filter((p) => !p.waiting && p.connected && !p.ready).map((p) => p.name);
     if (!ready) {
       revealBtn.textContent = cardShown ? 'Listo, ya la vi' : 'Ver mi carta';
@@ -676,7 +731,7 @@ const categories = getCategoryNames();
       return;
     }
     setCardShown(false);
-    client.send({ type: 'ready' });
+    client.send({ type: 'ready', deal: view?.deal });
   });
   // Tocar la carta la da vuelta (también después de estar listo, para revisarla).
   playCard.addEventListener('click', () => {
@@ -764,6 +819,7 @@ const categories = getCategoryNames();
     }
 
     voteBtn.classList.toggle('hidden', !canVote);
+    repeatRoundBtn.classList.toggle('hidden', !isHost());
     if (!selectedVote) {
       voteBtn.disabled = true;
       voteBtn.textContent = 'Elige a alguien';
@@ -886,6 +942,7 @@ const categories = getCategoryNames();
   // --- Router ---
 
   let lastPhase = '';
+  let lastDeal: number | null = null;
   function render() {
     const v = view;
     if (!v || suspenseBusy) return;
@@ -902,8 +959,13 @@ const categories = getCategoryNames();
       return;
     }
 
+    if (v.deal !== lastDeal) {
+      coverForNewDeal();
+      selectedVote = null;
+      lastDeal = v.deal;
+    }
     if (v.phase !== lastPhase) {
-      if (v.phase === 'reveal') setCardShown(false);
+      if (v.phase === 'voting') resetRepeatRound();
       if (v.phase === 'voting') selectedVote = null;
       lastPhase = v.phase;
     }
