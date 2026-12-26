@@ -4,6 +4,7 @@ import {
   CLAIM_COOLDOWN_MS,
   advance,
   answerClaim,
+  changeWord,
   createRoom,
   endGame,
   join,
@@ -17,6 +18,7 @@ import {
   toVoting,
   transferHostIfGone,
   updateSettings,
+  upgradeRoom,
   viewFor,
   vote,
 } from './logic';
@@ -589,6 +591,90 @@ describe('Cambio de anfitrión', () => {
     leave(room, ana, connected);
     expect(room.players.map((p) => p.id)).toEqual(ids);
     expect(room.hostId).toBe(ana);
+  });
+});
+
+describe('Cambiar palabra', () => {
+  it('quien arma la partida la cambia al ver las cartas, sin sumar ronda', () => {
+    const { room, connected, ana, beto } = round();
+    markReady(room, beto, connected);
+    const { word, deal } = room;
+
+    expect(changeWord(room, ana, deal)).toBeUndefined();
+    expect(room).toMatchObject({ phase: 'reveal', round: 1, deal: deal + 1, wordChangedBy: ana });
+    expect(room.word).not.toBe(word);
+    expect(room.usedWords).toContain(word);
+    expect(room.players.every((p) => !p.ready)).toBe(true);
+    expect(viewFor(room, beto, connected)).toMatchObject({ deal: deal + 1, wordChangedBy: ana });
+  });
+
+  it('no la cambia dos veces con el mismo pedido repetido', () => {
+    const { room, ana } = round();
+    const { deal } = room;
+    changeWord(room, ana, deal);
+    const { word } = room;
+    changeWord(room, ana, deal);
+    expect(room).toMatchObject({ word, deal: deal + 1 });
+  });
+
+  it('ignora un "listo" de la carta anterior', () => {
+    const { room, connected, ana } = round();
+    const { deal } = room;
+    changeWord(room, ana, deal);
+    markReady(room, ana, connected, deal);
+    expect(room.players[0].ready).toBe(false);
+    markReady(room, ana, connected, room.deal);
+    expect(room.players[0].ready).toBe(true);
+  });
+
+  it('en la votación solo quien arma la partida, y se borra lo votado', () => {
+    const { room, catchBeto, ana, carla } = voting(2);
+    catchBeto();
+    expect(changeWord(room, carla, room.deal)).toHaveProperty('error');
+    expect(room.phase).toBe('voting');
+
+    expect(changeWord(room, ana, room.deal)).toBeUndefined();
+    expect(room).toMatchObject({ phase: 'reveal', round: 1, ejectedIds: [], votes: {}, lastBallot: null, candidates: [] });
+    expect(room.players.map((p) => p.wins)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('no puede nadie más al ver las cartas', () => {
+    const { room, beto } = round();
+    const { word, deal } = room;
+    expect(changeWord(room, beto, deal)).toHaveProperty('error');
+    expect(room).toMatchObject({ word, deal, wordChangedBy: null });
+  });
+
+  it('quien esperaba la próxima ronda entra al cambiarla', () => {
+    const { room, addPlayer, ana } = round();
+    const eva = addPlayer('Eva');
+    changeWord(room, ana, room.deal);
+    expect(eva.waiting).toBe(false);
+  });
+
+  it('no hace nada en las demás fases', () => {
+    const { room, catchBeto, ana } = voting();
+    catchBeto();
+    const { word } = room;
+    changeWord(room, ana, room.deal);
+    expect(room).toMatchObject({ phase: 'results', word });
+  });
+
+  it('la ronda siguiente ya no avisa del cambio', () => {
+    const { room, connected, ana } = round();
+    changeWord(room, ana, room.deal);
+    room.phase = 'results';
+    nextRound(room, ana);
+    expect(room.round).toBe(2);
+    expect(viewFor(room, ana, connected).wordChangedBy).toBeNull();
+  });
+
+  it('completa las salas guardadas antes de este cambio', () => {
+    const { room } = round();
+    const old = structuredClone(room) as Partial<typeof room>;
+    delete old.deal;
+    delete old.wordChangedBy;
+    expect(upgradeRoom(old as typeof room)).toMatchObject({ deal: 1, wordChangedBy: null });
   });
 });
 

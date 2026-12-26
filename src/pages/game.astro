@@ -56,7 +56,7 @@ import ThemeToggle from '../components/ThemeToggle.astro';
         </div>
 
         <div class="action-bar">
-          <button id="reveal-btn" type="button" class="btn btn-primary w-full">Ver mi carta</button>
+          <button id="reveal-btn" type="button" class="btn btn-primary w-full"></button>
           <p id="reveal-privacy" class="text-small text-muted flex min-h-11 items-center justify-center text-center">Que nadie más mire la pantalla</p>
           <button id="reveal-skip-btn" type="button" class="btn-link hidden" data-confirm="¿Seguro? Todos verán una palabra nueva">Cambiar palabra</button>
         </div>
@@ -240,6 +240,12 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   let selectedEject: string | null = null;
   let cardShown = false;
   let busy = false;
+  /** La persona a la que le toca ya dijo "Soy yo" con su nombre. */
+  let holderReady = false;
+  /** Hasta cuándo se ignoran los toques sobre la carta tapada (performance.now()). */
+  let lockedUntil = 0;
+  /** Un toque de más al tapar la carta no puede avanzar hasta la carta de otra persona. */
+  const TAP_LOCK_MS = 600;
 
   /** Tono estable de cada jugador durante toda la partida. */
   function toneOf(playerId: string): string {
@@ -286,6 +292,8 @@ import ThemeToggle from '../components/ThemeToggle.astro';
       return;
     }
 
+    holderReady = false;
+    lockedUntil = performance.now() + TAP_LOCK_MS;
     setCardShown(false);
     cardWord.textContent = '';
     cardHint.textContent = '';
@@ -293,9 +301,17 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     wordChangedNotice.classList.toggle('hidden', !gameState.wordChanged);
     revealKicker.textContent = 'Pásale el celular a';
     revealName.textContent = currentPlayer.name;
-    revealBtn.textContent = 'Ver mi carta';
+    revealBtn.textContent = `Soy ${currentPlayer.name}`;
     revealPrivacy.classList.remove('hidden');
     revealSkipBtn.classList.add('hidden');
+  }
+
+  /** El celular ya está en manos de quien toca: recién ahora se puede ver la carta. */
+  function confirmHolder() {
+    holderReady = true;
+    lockedUntil = performance.now() + TAP_LOCK_MS;
+    revealKicker.textContent = 'Solo para';
+    revealBtn.textContent = 'Ver mi carta';
   }
 
   function showCard() {
@@ -324,7 +340,6 @@ import ThemeToggle from '../components/ThemeToggle.astro';
     }
     fitSecret();
 
-    revealKicker.textContent = 'Solo para';
     revealBtn.textContent = 'Listo, tapar carta';
     revealPrivacy.classList.add('hidden');
     revealSkipBtn.classList.remove('hidden');
@@ -349,7 +364,14 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   function onRevealAction() {
     if (busy) return;
     if (cardShown) hideCardAndPass();
-    else showCard();
+    else if (performance.now() < lockedUntil) return;
+    else if (holderReady) showCard();
+    else confirmHolder();
+  }
+
+  /** La carta es grande y se roza al pasar el celular: no sirve para decir "Soy yo". */
+  function onCardTap() {
+    if (cardShown || holderReady) onRevealAction();
   }
 
   // --- Discusion ---
@@ -570,13 +592,14 @@ import ThemeToggle from '../components/ThemeToggle.astro';
   }
 
   function changeWord() {
-    if (!gameState) return;
+    // Mientras la carta se tapa, el turno todavía está pasando al siguiente.
+    if (!gameState || busy) return;
     gameState = skipRound(gameState);
     renderPhase();
   }
 
   revealBtn.addEventListener('click', onRevealAction);
-  playCard.addEventListener('click', onRevealAction);
+  playCard.addEventListener('click', onCardTap);
   onConfirmedClick(revealSkipBtn, changeWord);
   onConfirmedClick($('skip-round-btn'), changeWord);
   $('start-voting-btn').addEventListener('click', () => {
