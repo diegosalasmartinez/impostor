@@ -180,7 +180,7 @@ export class Room extends DurableObject {
         result = logic.toVoting(room, by);
         break;
       case 'vote':
-        result = logic.vote(room, by, String(message.target), connected);
+        result = logic.vote(room, by, String(message.target), connected, message.deal);
         break;
       case 'nextRound':
         result = logic.nextRound(room, by);

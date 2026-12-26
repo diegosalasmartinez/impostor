@@ -627,6 +627,14 @@ describe('Cambiar palabra', () => {
     expect(room.players[0].ready).toBe(true);
   });
 
+  it('ignora un voto del reparto anterior', () => {
+    const { room, connected, ana, beto } = voting();
+    vote(room, ana, beto, connected, room.deal - 1);
+    expect(room.votes).toEqual({});
+    vote(room, ana, beto, connected, room.deal);
+    expect(room.votes).toEqual({ [ana]: beto });
+  });
+
   it('en la votación solo quien arma la partida, y se borra lo votado', () => {
     const { room, catchBeto, ana, carla } = voting(2);
     catchBeto();
